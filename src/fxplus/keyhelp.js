@@ -23,6 +23,7 @@ function render() {
         rows.push([k.key.toUpperCase(), what]);
     }
     if (prefs.expandKey) rows.push([prefs.expandKey.toUpperCase(), "Expand into empty land"]);
+    if (prefs.attackKey) rows.push([prefs.attackKey.toUpperCase(), "Attack the best target"]);
     rows.push(["?", "Show / hide this card"]);
     card.innerHTML = `<h3>Your keys</h3><div class="g">${rows.map(([k, w]) => `<kbd>${k}</kbd><span>${w}</span>`).join("")}</div>`;
 }

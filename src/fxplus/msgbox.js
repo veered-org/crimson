@@ -31,7 +31,7 @@ setInterval(() => {
     try {
         if (!box.isConnected) document.body.appendChild(box);
         const list = window.__fxMsgList;
-        const on = prefs.enabled && C.state() !== 0 && !!window.__fxHooks?.includes("messages") && Array.isArray(list);
+        const on = prefs.enabled && prefs.uiMsgs && C.state() !== 0 && !!window.__fxHooks?.includes("messages") && Array.isArray(list);
         window.__fxHideMsgs = on;
         if (!on) { box.style.display = "none"; return; }
         const hud = document.getElementById("fxp-hud");

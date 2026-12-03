@@ -1,5 +1,5 @@
 // Crimson settings: tabbed, multi-column, compact — no scrolling for normal sections.
-import { prefs, setPref, prefLabels } from "./prefs.js";
+import { prefs, setPref, prefLabels, prefGroups } from "./prefs.js";
 import { SUGGESTED_START, countryCode, flagEmoji } from "./controls.js";
 import { buildKeyEditor } from "./keyEditor.js";
 
@@ -181,14 +181,27 @@ function build() {
     const pendant = { name: "Map & alerts", nodes: [] };
     const h = Object.assign(document.createElement("h3"), { textContent: "Map layers, alerts and graphics (saved instantly)" });
     pendant.nodes.push(h);
-    for (const [k, label] of Object.entries(prefLabels)) {
-        const l = document.createElement("label");
-        l.className = "checkbox";
-        const inp = Object.assign(document.createElement("input"), { type: "checkbox", checked: !!prefs[k] });
-        inp.addEventListener("change", () => setPref(k, inp.checked));
-        const mark = Object.assign(document.createElement("span"), { className: "checkmark" });
-        l.append(label + " ", inp, mark);
-        pendant.nodes.push(l);
+    pendant.nodes.length = 0;
+    for (const [title, keys] of prefGroups) {
+        pendant.nodes.push(Object.assign(document.createElement("h3"), { textContent: title }));
+        for (const k of keys) {
+            const l = document.createElement("label");
+            l.className = "checkbox";
+            const inp = Object.assign(document.createElement("input"), { type: "checkbox", checked: !!prefs[k] });
+            inp.addEventListener("change", () => setPref(k, inp.checked));
+            const mark = Object.assign(document.createElement("span"), { className: "checkmark" });
+            l.append(prefLabels[k] + " ", inp, mark);
+            pendant.nodes.push(l);
+        }
+        if (title === "Alerts") {
+            const l = document.createElement("label");
+            l.append("Pop-up alerts ");
+            const sel = document.createElement("select");
+            for (const [v, t] of [["important", "Important only"], ["all", "All"], ["off", "Off"]]) sel.append(Object.assign(document.createElement("option"), { value: v, textContent: t, selected: prefs.alertLevel === v }));
+            sel.onchange = () => setPref("alertLevel", sel.value);
+            l.append(sel);
+            pendant.nodes.push(l);
+        }
     }
     const dashBtn = Object.assign(document.createElement("button"), { textContent: "📊 Open dashboard" });
     dashBtn.onclick = () => window.__fx?.plus?.hud?.openDashboard?.();

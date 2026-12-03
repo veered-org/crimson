@@ -372,9 +372,33 @@ function render() {
         tagShown = true;
     }
 
+    // "where is this player?" — flash their border for 3.5 s after a leaderboard click
+    const loc = window.__crimsonLocate;
+    if (loc && performance.now() - loc.at < 3500 && C.alive(loc.p)) {
+        const b = C.borders(loc.p), W = v.w;
+        const step = Math.max(1, Math.floor(b.length / 8000)), size = Math.max(3, s * 1.2);
+        const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 120);
+        ctx.fillStyle = `rgba(90,220,255,${0.35 + 0.6 * pulse})`;
+        ctx.beginPath();
+        for (let i = 0; i < b.length; i += step) {
+            const q = b[i] >> 2, x = X(q % W) + s / 2 - size / 2, y = Y((q / W) | 0) + s / 2 - size / 2;
+            if (x < -size || y < -size || x > cv.width || y > cv.height) continue;
+            ctx.rect(x, y, size, size);
+        }
+        ctx.fill();
+        const c = centroid(loc.p);
+        if (c) {
+            const fs = Math.round(13 * (window.devicePixelRatio || 1));
+            ctx.font = `bold ${fs}px Lexend, Trebuchet MS`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+            const lbl = C.nameOf(loc.p), w = ctx.measureText(lbl).width + 18;
+            pill(X(c.x) - w / 2, Y(c.y) - fs * 2.6, w, fs * 1.7, "rgba(10,60,80,.9)");
+            ctx.fillStyle = "#fff"; ctx.fillText(lbl, X(c.x), Y(c.y) - fs * 1.75);
+        }
+    }
+
     // incoming attacks: red arrow from the attacker to you for 4 s
     const inc = tracker.current()?.incoming;
-    if (inc && inc.length && prefs.alertsOnMap !== false) {
+    if (inc && inc.length && prefs.arrows !== false) {
         const now = performance.now(), me = C.me();
         const myC = centroid(me);
         for (const a of inc) {

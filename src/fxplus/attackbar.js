@@ -34,7 +34,7 @@ for (const t of ["mousedown", "mouseup", "click", "touchstart"]) bar.addEventLis
 function frame() {
     requestAnimationFrame(frame);
     if (!bar.isConnected) document.body.appendChild(bar);
-    const on = prefs.enabled && C.inGame() && !C.isReplay() && !C.isSpawnPhase() && C.alive(C.me()) && !!window.__fxHooks?.includes("hideBar") && !!kf()?.getAbsolute;
+    const on = prefs.enabled && prefs.uiBar && C.inGame() && !C.isReplay() && !C.isSpawnPhase() && C.alive(C.me()) && !!window.__fxHooks?.includes("hideBar") && !!kf()?.getAbsolute;
     window.__fxHideBar = on;
     bar.style.display = on ? "flex" : "none";
     if (!on) return;

@@ -1,5 +1,7 @@
 // Crimson main screen: dark crimson styling, no clan box, glass card behind the menu, dashboard button.
 import { getVar } from "../gameInterface.js";
+import { prefs } from "./prefs.js";
+import tracker from "./tracker.js";
 
 const CLAN_LABELS = ["Top Clan", "Best Clan Member", "Top Admin", "Best 1v1 Player", "Best Battle Royale Player", "Richest Player", "Top Patreon", "Best Zombie Player"];
 
@@ -169,7 +171,9 @@ menu.innerHTML = `
     <button class="b big" data-go="multi"><span class="ico">⚔️</span><span class="t"></span></button>
     <button class="b mid" data-go="single"><span class="ico">🗡️</span><span class="t"></span></button>
     <button class="b" data-go="settings"><span class="ico">⚙️</span><span class="t"></span></button>
+    <div class="last"></div>
   </div>
+  <a class="login" href="play.html" style="display:none">🔑 To log in, play from territorial.io — set it up</a>
   <div class="foot"></div>`;
 const mcss = document.createElement("style");
 mcss.textContent = `
@@ -200,6 +204,10 @@ body > .pc-gone, body.pc-main > button.fx-box, body.pc-main > input.fx-box, body
 #pc-menu .foot a { color: #fbe3e6; text-decoration: none; padding: 4px 12px; border-radius: 999px; font-weight: 500; background: rgba(36,10,18,.7); border: 1px solid rgba(224,71,95,.35); }
 #pc-menu .foot a:hover { background: rgba(140,16,40,.85); border-color: #E0475F; }
 #pc-menu .meta { font-size: 12px; opacity: .7; }
+#pc-menu .last { font-size: 12px; color: #c9b3b8; text-align: center; min-height: 0; }
+#pc-menu .last b { color: #fff; font-weight: 600; }
+#pc-menu .login { font-size: 13px; color: #ffe9a8; text-decoration: none; padding: 8px 16px; border-radius: 999px; background: rgba(150,12,36,.6); border: 1px solid rgba(255,214,64,.5); }
+#pc-menu .login:hover { background: rgba(196,18,46,.85); }
 `;
 const nm = menu.querySelector(".nm"), sw = menu.querySelector(".sw");
 const ROLES = ["multi", "single", "account", "gamemenu", "swatch", "settings", "lobby"];
@@ -243,12 +251,13 @@ function tick() {
     const fresh = buttons.filter(b => !b.dataset.pcRole);
     if (fresh.length >= 7) fresh.slice(0, 7).forEach((b, i) => b.dataset.pcRole = ROLES[i]);
     game = {};
-    for (const b of buttons) if (b.dataset.pcRole && b.isConnected) { game[b.dataset.pcRole] = b; b.classList.add("pc-gone"); }
+    const own = prefs.uiMenu !== false;
+    for (const b of buttons) if (b.dataset.pcRole && b.isConnected) { game[b.dataset.pcRole] = b; b.classList.toggle("pc-gone", own); }
     game.name = document.querySelector("body > input.fx-box");
-    game.name?.classList.add("pc-gone");
-    const inMenu = (getVar("gameState") ?? 0) === 0 && !!game.name && !!game.multi && !document.querySelector("div.fx-page");
+    game.name?.classList.toggle("pc-gone", own);
+    const inMenu = own && (getVar("gameState") ?? 0) === 0 && !!game.name && !!game.multi && !document.querySelector("div.fx-page");
     menu.style.display = inMenu ? "flex" : "none";
-    document.body.classList.toggle("pc-main", (getVar("gameState") ?? 0) === 0 && !document.querySelector("div.fx-page"));
+    document.body.classList.toggle("pc-main", own && (getVar("gameState") ?? 0) === 0 && !document.querySelector("div.fx-page"));
     dim.style.display = inMenu ? "block" : "none";
     document.getElementById("canvasA")?.classList.toggle("pc-ken", inMenu);
     document.body.classList.add("pc-ready");
@@ -257,6 +266,16 @@ function tick() {
     if (game.swatch) sw.style.background = getComputedStyle(game.swatch).backgroundColor;
     const set = (k, txt) => { const t = menu.querySelector(`[data-go="${k}"] .t`); if (t.textContent !== txt) t.textContent = txt; };
     set("multi", gameWord(411, "Multiplayer")); set("single", word("single")); set("settings", gameWord(396, "Settings"));
+    menu.querySelector(".login").style.display = location.hostname === "veered-org.github.io" ? "inline-block" : "none";
+    const lastEl = menu.querySelector(".last"), h = tracker.history();
+    const lk = h.length + ":" + (h[0]?.id || "");
+    if (lastEl.dataset.k !== lk) {
+        lastEl.dataset.k = lk;
+        const g = h.find(x => !x.replay), mp = h.filter(x => !x.replay && x.mode !== "single"), w = mp.filter(x => x.won).length;
+        const t = s => Math.floor(s / 60) + ":" + String(Math.round(s % 60)).padStart(2, "0");
+        lastEl.innerHTML = g ? `Last game: <b>${g.won ? "🏆 won" : "#" + g.place}</b> of ${g.players} · ${t(g.duration)}${g.kills?.length ? " · " + g.kills.length + " kills" : ""}`
+            + (mp.length ? `<br>${mp.length} games · ${w} wins` : "") : "";
+    }
     const wins = String(window.__fx?.wins?.count ?? 0), foot2 = menu.querySelector(".foot");
     if (foot2.dataset.k !== lang() + wins) {
         foot2.dataset.k = lang() + wins;

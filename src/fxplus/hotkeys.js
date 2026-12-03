@@ -60,6 +60,15 @@ export function attackBestTarget() {
 window.__crimsonAttackBest = attackBestTarget;
 
 document.addEventListener("keydown", e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const tt = e.target;
+    if (tt && (tt.tagName === "INPUT" || tt.tagName === "TEXTAREA" || tt.isContentEditable)) return;
+    if (prefs.attackKey && e.key.toLowerCase() === prefs.attackKey.toLowerCase() && C.inGame()) {
+        e.preventDefault(); e.stopPropagation(); attackBestTarget(); return;
+    }
+}, true);
+
+document.addEventListener("keydown", e => {
     if (!prefs.expandKey || e.ctrlKey || e.metaKey || e.altKey) return;
     const t = e.target;
     if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;

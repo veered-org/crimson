@@ -39,7 +39,7 @@ let lastGain = null;
 function frame() {
     requestAnimationFrame(frame);
     const on = prefs.enabled && C.inGame() && !C.isSpawnPhase() && C.alive(C.me()) && window.__fxHooks?.includes("hideBalance");
-    window.__fxHideBalance = prefs.enabled && C.state() !== 0 && !!window.__fxHooks?.includes("hideBalance");
+    window.__fxHideBalance = prefs.enabled && prefs.hud && C.state() !== 0 && !!window.__fxHooks?.includes("hideBalance");
     el.style.display = "none";
     if (!on) return;
     const tr = document.getElementById("fxp-troops");

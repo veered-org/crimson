@@ -11,6 +11,8 @@ const css = `
 #pc-lb .tabs { display: flex; gap: 3px; }
 #pc-lb .tabs button { all: unset; cursor: pointer; font-size: 10.5px; padding: 2px 7px; border-radius: 6px; color: #c9b3b8; }
 #pc-lb .tabs button.on { background: rgba(179,18,46,.5); color: #fff; }
+#pc-lb .r[data-p] { cursor: pointer; }
+#pc-lb .r[data-p]:hover { background: rgba(255,255,255,.06); }
 #pc-lb .r { display: grid; grid-template-columns: 18px 9px 1fr auto; gap: 0 6px; align-items: center; padding: 3px 4px; border-radius: 6px; border-left: 2px solid transparent; }
 #pc-lb .r.me { background: rgba(224,71,95,.22); }
 #pc-lb .r.ally { border-left-color: #5aa0ff; }
@@ -28,6 +30,13 @@ document.head.appendChild(Object.assign(document.createElement("style"), { textC
 const box = Object.assign(document.createElement("div"), { id: "pc-lb" });
 box.innerHTML = `<div class="hd"><b>Leaderboard</b><div class="tabs"><button data-f="all" class="on">All</button><button data-f="humans">Humans</button><button data-f="teams" class="tm">Teams</button></div></div><div class="rows"></div>`;
 let filter = "all";
+// click a row: flash that player's land on the map
+box.addEventListener("click", e => {
+    const row = e.target.closest("[data-p]");
+    if (!row) return;
+    e.stopPropagation();
+    window.__crimsonLocate = { p: +row.dataset.p, at: performance.now() };
+});
 box.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
     filter = b.dataset.f;
     box.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
@@ -75,7 +84,7 @@ let last = "";
 setInterval(() => {
     try {
         if (!box.isConnected) document.body.appendChild(box);
-        const on = prefs.enabled && C.state() === 1 && !C.isSpawnPhase() && !!window.__fxHooks?.includes("hideLeaderboard");
+        const on = prefs.enabled && prefs.uiLeaderboard && C.state() === 1 && !C.isSpawnPhase() && !!window.__fxHooks?.includes("hideLeaderboard");
         window.__fxHideLb = on;
         box.style.display = on ? "block" : "none";
         if (!on) return;
@@ -97,7 +106,7 @@ setInterval(() => {
             const den = land[p] ? bal[p] / land[p] : 0, bot = C.isBot(p);
             const cls = ["r", p === me ? "me" : "", bot ? "bot" : "", p !== me && C.isTeamGame() && C.allied(p, me) ? "ally" : "", gap ? "gap" : ""].join(" ");
             const name = C.nameOf(p).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
-            return `<div class="${cls}"><span class="n">${r}</span><span class="dot" style="background:${colorOf(p)}"></span>`
+            return `<div class="${cls}" data-p="${p}" title="Show on map"><span class="n">${r}</span><span class="dot" style="background:${colorOf(p)}"></span>`
                 + `<span class="nm">${name}${bot ? '<span class="tag">BOT</span>' : ""}</span><span class="v">${C.fmt(land[p])}</span>`
                 + `<span></span><span></span><div class="bar"><i style="width:${(100 * land[p] / max).toFixed(1)}%;background:${health(den)}"></i></div></div>`;
         }).join("");

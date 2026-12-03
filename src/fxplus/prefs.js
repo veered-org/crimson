@@ -3,6 +3,8 @@ const KEY = "fxp_prefs";
 const defaults = {
     enabled: true, borderPressure: true, emptyLand: true, spawnRating: true, badges: true,
     hud: true, sounds: true, alertsOnMap: true, smoothMap: true, relief: true, vignette: true, hqMap: true, bestTarget: true, expandKey: "g", expandSmart: true, expandOnPayout: true,
+    attackKey: "b", arrows: true, alertLevel: "important",
+    uiMenu: true, uiLeaderboard: true, uiBar: true, uiMsgs: true, uiEmojiBar: true,
 };
 export const prefs = Object.assign({}, defaults, (() => { try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch { return {}; } })());
 export function setPref(k, v) { prefs[k] = v; localStorage.setItem(KEY, JSON.stringify(prefs)); }
@@ -10,4 +12,13 @@ export const prefLabels = {
     borderPressure: "Border pressure", emptyLand: "Empty land", spawnRating: "Spawn rating",
     badges: "Player notes on map", sounds: "Alert sounds",
     smoothMap: "Smooth map", relief: "Terrain relief", vignette: "Vignette", hqMap: "High-quality map", bestTarget: "Highlight best target",
+    arrows: "Incoming-attack arrows", hud: "Top-right panel", uiMenu: "Crimson main menu", uiLeaderboard: "Crimson leaderboard",
+    uiBar: "Crimson attack bar", uiMsgs: "Message box", uiEmojiBar: "Emoji bar",
 };
+// how the Map & alerts tab groups them (turn an interface piece off to get the game's own back)
+export const prefGroups = [
+    ["Map layers", ["bestTarget", "borderPressure", "emptyLand", "spawnRating", "badges", "arrows"]],
+    ["Interface", ["hud", "uiLeaderboard", "uiBar", "uiMsgs", "uiEmojiBar", "uiMenu"]],
+    ["Alerts", ["sounds"]],
+    ["Graphics", ["hqMap", "smoothMap", "relief", "vignette"]],
+];

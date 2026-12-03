@@ -69,7 +69,7 @@ setInterval(() => {
     try {
         if (!style.isConnected) document.head.appendChild(style);
         if (!bar.isConnected) document.body.appendChild(bar);
-        const show = C.inGame() && !C.isReplay() && window.__fxSendEmoji && window.__fxQuickEmojis && window.__fxLbW && C.alive(C.me());
+        const show = window.__fx?.plus?.prefs?.uiEmojiBar !== false && C.inGame() && !C.isReplay() && window.__fxSendEmoji && window.__fxQuickEmojis && window.__fxLbW && C.alive(C.me());
         if (!show) { bar.style.display = "none"; return; }
         const s = window.__fx?.hoveringTooltip?.canvasPixelScale || window.devicePixelRatio || 1;
         const gap = getUIGap();
