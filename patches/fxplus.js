@@ -121,6 +121,11 @@ export default (/** @type {ModUtils} */ modUtils) => {
                 + `act:function(){if(!(${ok}))return!1;if(${ax}.${ib}){if(${ax}.${ic}(${g}.${me})){${bB}.${iD}.${ie}(1);return!0}return!1}if(${ax}.${ig}(${g}.${me})){${bB}.${iD}.${ia}();return!0}return!1}};`);
         });
 
+        // Attack-% bar: Crimson draws its own
+        tryHook("hideBar", () => modUtils.replaceOne(
+            /(this\.\w+=function\(\)\{)(this\.\w+\(\)&&\((\w+)\.drawImage\((\w+),(\w+),this\.(\w+)\),__fx\.settings\.keybindButtons\))/g,
+            "$1if(window.__fxHideBar)return;$2"));
+
         modUtils.replace(/^/, `window.__fxHooks=${JSON.stringify(hooks)};`);
         console.log("FX Plus hooks: " + hooks.join(", "));
     });

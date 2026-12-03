@@ -72,6 +72,8 @@ function onAttack(attacker, troops, target) {
     if (attacker === me) G.myLastAttackAt = t;
     const neutral = target >= G.n;
     if (target === me && !C.allied(attacker, me)) {
+        (G.incoming ||= []).push({ a: attacker, troops, at: performance.now() });
+        if (G.incoming.length > 20) G.incoming.shift();
         G.attacksOnMe[attacker]++;
         G.troopsOnMe[attacker] += troops;
         const myBal = C.balances()[me] || 1, ratio = troops / myBal;

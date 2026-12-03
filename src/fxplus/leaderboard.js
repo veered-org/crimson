@@ -26,7 +26,7 @@ const css = `
 `;
 document.head.appendChild(Object.assign(document.createElement("style"), { textContent: css }));
 const box = Object.assign(document.createElement("div"), { id: "pc-lb" });
-box.innerHTML = `<div class="hd"><b>Leaderboard</b><div class="tabs"><button data-f="all" class="on">All</button><button data-f="humans">Humans</button></div></div><div class="rows"></div>`;
+box.innerHTML = `<div class="hd"><b>Leaderboard</b><div class="tabs"><button data-f="all" class="on">All</button><button data-f="humans">Humans</button><button data-f="teams" class="tm">Teams</button></div></div><div class="rows"></div>`;
 let filter = "all";
 box.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
     filter = b.dataset.f;
@@ -50,6 +50,27 @@ function colorOf(p) {
 // troop strength 0..150 per px -> red .. amber .. green
 const health = den => `hsl(${Math.round(Math.max(0, Math.min(1, den / 150)) * 120)}, 75%, 52%)`;
 
+function renderTeams(me, land, bal) {
+    const teams = new Map();
+    for (const p of C.alivePlayers()) {
+        const t = C.teamOf(p);
+        const o = teams.get(t) || { t, land: 0, troops: 0, n: 0, mine: false, sample: p };
+        o.land += land[p]; o.troops += bal[p]; o.n++; if (p === me) o.mine = true;
+        teams.set(t, o);
+    }
+    const list = [...teams.values()].sort((a, b) => b.land - a.land);
+    const max = Math.max(1, list[0]?.land || 1);
+    const key = "T" + list.map(t => t.t + ":" + t.land + ":" + Math.round(t.troops / 100)).join("|");
+    if (key === last) return;
+    last = key;
+    box.querySelector(".rows").innerHTML = list.map((t, i) => {
+        const den = t.land ? t.troops / t.land : 0;
+        return `<div class="r${t.mine ? " me" : ""}"><span class="n">${i + 1}</span><span class="dot" style="background:${colorOf(t.sample)}"></span>`
+            + `<span class="nm">Team ${i + 1}${t.mine ? " (you)" : ""} · ${t.n}</span><span class="v">${C.fmt(t.land)}</span>`
+            + `<span></span><span></span><div class="bar"><i style="width:${(100 * t.land / max).toFixed(1)}%;background:${health(den)}"></i></div></div>`;
+    }).join("");
+}
+
 let last = "";
 setInterval(() => {
     try {
@@ -59,6 +80,9 @@ setInterval(() => {
         box.style.display = on ? "block" : "none";
         if (!on) return;
         const me = C.me(), land = C.lands(), bal = C.balances();
+        box.querySelector(".tm").style.display = C.isTeamGame() ? "" : "none";
+        if (filter === "teams" && !C.isTeamGame()) filter = "all";
+        if (filter === "teams") { renderTeams(me, land, bal); return; }
         let ids = C.alivePlayers();
         if (filter === "humans") ids = ids.filter(p => !C.isBot(p) || p === me);
         ids.sort((a, b) => land[b] - land[a]);

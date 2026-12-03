@@ -1,0 +1,46 @@
+// Crimson attack-% bar: drag, click − / +, or scroll. Same % the game and your keys use.
+import * as C from "./core.js";
+import { prefs } from "./prefs.js";
+
+const css = `
+#pc-abar { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 6; display: none; align-items: center; gap: 8px;
+  width: min(460px, 70vw); padding: 7px 9px; border-radius: 14px; font-family: Lexend, "Trebuchet MS", sans-serif; user-select: none;
+  background: linear-gradient(180deg, rgba(40,12,20,.9), rgba(18,6,11,.93)); border: 1px solid rgba(224,71,95,.45); box-shadow: 0 8px 26px rgba(0,0,0,.5); }
+#pc-abar button { all: unset; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; border-radius: 9px; cursor: pointer;
+  font: 700 18px Lexend, sans-serif; color: #fff; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12); }
+#pc-abar button:hover { background: rgba(179,18,46,.5); }
+#pc-abar .track { position: relative; flex: 1; height: 30px; border-radius: 9px; background: rgba(255,255,255,.07); overflow: hidden; cursor: ew-resize; }
+#pc-abar .fill { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #8E0E24, #E0475F 70%, #ffd35c); }
+#pc-abar .lbl { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; font-weight: 600; color: #fff;
+  text-shadow: 0 1px 3px rgba(0,0,0,.8); font-variant-numeric: tabular-nums; }
+#pc-abar .lbl small { font-weight: 500; opacity: .85; }
+`;
+document.head.appendChild(Object.assign(document.createElement("style"), { textContent: css }));
+const bar = Object.assign(document.createElement("div"), { id: "pc-abar" });
+bar.innerHTML = `<button class="dn" title="Less">−</button><div class="track"><div class="fill"></div><div class="lbl"><span class="tr"></span><small class="pc"></small></div></div><button class="up" title="More">+</button>`;
+const kf = () => window.__fx?.keybindFunctions;
+const repaint = () => kf()?.repaintAttackPercentageBar?.();
+const setPct = v => { kf()?.setAbsolute?.(Math.min(1, Math.max(1 / 1024, v))); repaint(); };
+const STEP = 11 / 12;                                    // same step as the game's − / + buttons
+bar.querySelector(".dn").onclick = e => { e.stopPropagation(); kf()?.setRelative?.(STEP); repaint(); };
+bar.querySelector(".up").onclick = e => { e.stopPropagation(); kf()?.setRelative?.(1 / STEP); repaint(); };
+const track = bar.querySelector(".track");
+const fromX = x => { const r = track.getBoundingClientRect(); return (x - r.left) / r.width; };
+track.addEventListener("pointerdown", e => { e.stopPropagation(); track.setPointerCapture(e.pointerId); setPct(fromX(e.clientX)); });
+track.addEventListener("pointermove", e => { if (track.hasPointerCapture(e.pointerId)) setPct(fromX(e.clientX)); });
+bar.addEventListener("wheel", e => { e.preventDefault(); e.stopPropagation(); kf()?.setRelative?.(e.deltaY > 0 ? STEP : 1 / STEP); repaint(); }, { passive: false });
+for (const t of ["mousedown", "mouseup", "click", "touchstart"]) bar.addEventListener(t, e => e.stopPropagation());
+
+function frame() {
+    requestAnimationFrame(frame);
+    if (!bar.isConnected) document.body.appendChild(bar);
+    const on = prefs.enabled && C.inGame() && !C.isReplay() && !C.isSpawnPhase() && C.alive(C.me()) && !!window.__fxHooks?.includes("hideBar") && !!kf()?.getAbsolute;
+    window.__fxHideBar = on;
+    bar.style.display = on ? "flex" : "none";
+    if (!on) return;
+    const pct = kf().getAbsolute(), bal = C.balances()[C.me()] || 0;
+    bar.querySelector(".fill").style.width = (100 * pct).toFixed(1) + "%";
+    bar.querySelector(".tr").textContent = Math.floor(bal * pct).toLocaleString();
+    bar.querySelector(".pc").textContent = (pct < 0.1 ? (100 * pct).toFixed(1) : Math.round(100 * pct)) + "%";
+}
+requestAnimationFrame(frame);
