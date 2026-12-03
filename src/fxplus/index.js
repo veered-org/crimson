@@ -9,6 +9,7 @@ import "./msgbox.js";
 import "./leaderboard.js";
 import "./attackbar.js";
 import "./keyhelp.js";
+import "./tips.js";
 import "./settingsUI.js";
 import tracker from "./tracker.js";
 import scouting from "./scouting.js";

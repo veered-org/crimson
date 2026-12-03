@@ -24,9 +24,17 @@ function render() {
     }
     if (prefs.expandKey) rows.push([prefs.expandKey.toUpperCase(), "Expand into empty land"]);
     if (prefs.attackKey) rows.push([prefs.attackKey.toUpperCase(), "Attack the best target"]);
+    rows.push(["V", "Hold: strength view (red weak → green strong)"]);
     rows.push(["?", "Show / hide this card"]);
     card.innerHTML = `<h3>Your keys</h3><div class="g">${rows.map(([k, w]) => `<kbd>${k}</kbd><span>${w}</span>`).join("")}</div>`;
 }
+function toggle(open) {
+    if (!card.isConnected) document.body.appendChild(card);
+    if (open) render();
+    card.style.display = open ? "block" : "none";
+}
+window.__crimsonKeys = () => toggle(card.style.display !== "block");
+card.addEventListener("click", () => toggle(false));
 document.addEventListener("keydown", e => {
     const t = e.target;
     if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;

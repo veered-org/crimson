@@ -24,6 +24,7 @@ const css = `
 #fxp-hud .xp.go{background:rgba(40,160,90,.25);color:#8dffb6;border:1px solid rgba(80,220,130,.45)}
 #fxp-hud .peace{all:unset;box-sizing:border-box;display:block;width:100%;margin-top:6px;padding:6px 8px;border-radius:8px;text-align:center;cursor:pointer;font:600 13px Lexend,sans-serif;color:#fff;background:linear-gradient(180deg,#4f8fd9,#2a5fa8);border:1px solid #8fbaf0}#fxp-hud .peace:hover{filter:brightness(1.15)}
 #fxp-hud .tgt{all:unset;box-sizing:border-box;display:block;width:100%;margin-top:5px;padding:5px 8px;border-radius:8px;cursor:pointer;font:500 12px Lexend,sans-serif;color:#ffe9a8;background:rgba(150,12,36,.45);border:1px solid rgba(255,214,64,.55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#fxp-hud .tgt:hover{background:rgba(196,18,46,.7)}
+#fxp-hud .icons{display:flex;gap:4px;margin-top:6px}#fxp-hud .icons button{all:unset;flex:1;text-align:center;cursor:pointer;padding:3px 0;border-radius:7px;font-size:14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08)}#fxp-hud .icons button:hover{background:rgba(179,18,46,.45)}
 #fxp-hud .xp.wait{color:#ffd35c}#fxp-hud .xp.info{color:#c9b3b8}#fxp-hud .xp.warn{color:#ff8a80}
 #fxp-hud .go{color:#7dff9a}#fxp-hud .wait{color:#ffd35c}#fxp-hud .warn,#fxp-hud .high{color:#ff7a6e}#fxp-hud .info{color:#aac4ff}
 #fxp-hud ul{margin:4px 0 0;padding-left:15px}#fxp-hud li{margin:2px 0}
@@ -60,6 +61,7 @@ hud.innerHTML = `
  <div class="row"><span class="lab">Players</span><b id="fxp-players"></b></div>
  <div class="xp" id="fxp-expand"></div>
  <button class="tgt" id="fxp-target" style="display:none"></button>
+ <div class="icons"><button id="fxp-i-dash" title="Dashboard">📊</button><button id="fxp-i-set" title="Settings">⚙️</button><button id="fxp-i-keys" title="Keys (?)">⌨️</button></div>
  <button class="peace" id="fxp-peace" style="display:none">🕊️ Peace</button>
  <ul id="fxp-recs" style="display:none"></ul>
  <button id="fxp-dash" style="display:none"></button><button id="fxp-gear" style="display:none"></button><div class="prefs" id="fxp-prefs"></div>`;
@@ -129,6 +131,9 @@ export async function openDashboard() {
 $("fxp-dash").onclick = openDashboard;
 $("fxp-peace").onclick = e => { e.stopPropagation(); window.__fxPeace?.act?.(); };
 $("fxp-target").onclick = e => { e.stopPropagation(); window.__crimsonAttackBest?.(); };
+$("fxp-i-dash").onclick = e => { e.stopPropagation(); openDashboard(); };
+$("fxp-i-set").onclick = e => { e.stopPropagation(); window.__fx?.WindowManager?.openWindow("settings"); };
+$("fxp-i-keys").onclick = e => { e.stopPropagation(); window.__crimsonKeys?.(); };
 
 const channel = new BroadcastChannel("fxplus");
 function onDashMessage(m) {

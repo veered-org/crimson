@@ -15,7 +15,39 @@ let borderLayer = null;   // { pts: { red: Int32Array, ... } } in map coords
 let emptyLayer = null;    // offscreen canvas of grid tint
 let spawnLayer = null;    // { img, k, top: [{x,y,score}] }
 let badges = [];
-let target = null;     // { p, pts: Int32Array, cx, cy, w, name }          // [{x, y, text, danger}]
+let target = null;
+let strengthLayer = null, strengthAt = 0, strengthHeld = false;
+document.addEventListener("keydown", e => {
+    const t = e.target;
+    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+    if (e.key === "v" || e.key === "V") { if (!strengthHeld) strengthAt = 0; strengthHeld = true; }
+}, true);
+document.addEventListener("keyup", e => { if (e.key === "v" || e.key === "V") { strengthHeld = false; strengthLayer = null; } }, true);
+// each territory tinted by its troop density (troops per px, 0 -> 150)
+function buildStrengthLayer() {
+    const d = C.pixels(), v = C.view();
+    if (!d || !v) return null;
+    const W = v.w, H = v.h, k = Math.max(1, Math.ceil(Math.sqrt(W * H / 250000)));
+    const gw = Math.ceil(W / k), gh = Math.ceil(H / k);
+    const off = document.createElement("canvas"); off.width = gw; off.height = gh;
+    const o = off.getContext("2d"), img = o.createImageData(gw, gh), px = img.data;
+    const bal = C.balances(), land = C.lands(), cache = new Map();
+    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
+        const fP = (Math.min(H - 1, y * k) * W + Math.min(W - 1, x * k)) * 4;
+        if (!C.isOwned(d, fP)) continue;
+        const p = C.ownerOf(d, fP);
+        let c = cache.get(p);
+        if (!c) {
+            const t = Math.max(0, Math.min(1, (land[p] ? bal[p] / land[p] : 0) / 150));
+            c = [Math.round(230 * (1 - t) + 30 * t), Math.round(60 + 170 * t), 60];
+            cache.set(p, c);
+        }
+        const i = (y * gw + x) * 4;
+        px[i] = c[0]; px[i + 1] = c[1]; px[i + 2] = c[2]; px[i + 3] = 170;
+    }
+    o.putImageData(img, 0, 0);
+    return { img: off, k };
+}     // { p, pts: Int32Array, cx, cy, w, name }          // [{x, y, text, danger}]
 
 const COLORS = {
     safe: "rgba(60,220,90,0.85)", even: "rgba(255,210,40,0.9)", danger: "rgba(255,60,50,0.95)",
@@ -313,6 +345,14 @@ function render() {
     if (prefs.vignette) drawVignette();
     const s = v.s, ox = v.ox, oy = v.oy;
     const X = mx => mx * s - ox, Y = my => my * s - oy;
+
+    if (strengthHeld && C.inGame()) {
+        if (!strengthLayer || performance.now() - strengthAt > 700) { strengthLayer = buildStrengthLayer(); strengthAt = performance.now(); }
+        if (strengthLayer) {
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(strengthLayer.img, X(0), Y(0), strengthLayer.img.width * strengthLayer.k * s, strengthLayer.img.height * strengthLayer.k * s);
+        }
+    }
 
     if (emptyLayer) {
         drawStriped(emptyLayer.img, X(0), Y(0), emptyLayer.img.width * emptyLayer.k * s, emptyLayer.img.height * emptyLayer.k * s, 0.45);
