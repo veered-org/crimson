@@ -1,0 +1,81 @@
+// Crimson leaderboard: land bar per player (length = land vs leader, colour = troop strength), bots tagged, you pinned.
+import * as C from "./core.js";
+import { prefs } from "./prefs.js";
+
+const css = `
+#pc-lb { position: fixed; left: 10px; top: 10px; width: 236px; z-index: 18; display: none; font: 12px/1.2 Lexend, "Trebuchet MS", sans-serif; color: #f3e6e8;
+  background: linear-gradient(180deg, rgba(36,10,18,.88), rgba(18,6,11,.9)); border: 1px solid rgba(179,18,46,.5); border-radius: 12px; padding: 8px 9px 7px;
+  box-shadow: 0 6px 20px rgba(0,0,0,.45); }
+#pc-lb .hd { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+#pc-lb .hd b { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #E0475F; }
+#pc-lb .tabs { display: flex; gap: 3px; }
+#pc-lb .tabs button { all: unset; cursor: pointer; font-size: 10.5px; padding: 2px 7px; border-radius: 6px; color: #c9b3b8; }
+#pc-lb .tabs button.on { background: rgba(179,18,46,.5); color: #fff; }
+#pc-lb .r { display: grid; grid-template-columns: 18px 9px 1fr auto; gap: 0 6px; align-items: center; padding: 3px 4px; border-radius: 6px; border-left: 2px solid transparent; }
+#pc-lb .r.me { background: rgba(224,71,95,.22); }
+#pc-lb .r.ally { border-left-color: #5aa0ff; }
+#pc-lb .r.gap { margin-top: 3px; border-top: 1px dashed rgba(255,255,255,.12); padding-top: 5px; }
+#pc-lb .n { color: #8d7d82; font-size: 10.5px; text-align: right; font-variant-numeric: tabular-nums; }
+#pc-lb .dot { width: 9px; height: 9px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.35); }
+#pc-lb .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+#pc-lb .bot .nm { color: #9b8a8f; font-weight: 400; }
+#pc-lb .tag { font-size: 8.5px; font-weight: 600; letter-spacing: .06em; color: #9b8a8f; border: 1px solid rgba(155,138,143,.45); border-radius: 4px; padding: 0 3px; margin-left: 4px; vertical-align: 1px; }
+#pc-lb .v { font-size: 11px; font-variant-numeric: tabular-nums; color: #d9c3c7; }
+#pc-lb .bar { grid-column: 3 / 5; height: 4px; border-radius: 3px; background: rgba(255,255,255,.08); margin-top: 3px; overflow: hidden; }
+#pc-lb .bar i { display: block; height: 100%; border-radius: 3px; }
+`;
+document.head.appendChild(Object.assign(document.createElement("style"), { textContent: css }));
+const box = Object.assign(document.createElement("div"), { id: "pc-lb" });
+box.innerHTML = `<div class="hd"><b>Leaderboard</b><div class="tabs"><button data-f="all" class="on">All</button><button data-f="humans">Humans</button></div></div><div class="rows"></div>`;
+let filter = "all";
+box.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
+    filter = b.dataset.f;
+    box.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
+    last = "";
+});
+
+const colorCache = new Map();
+function colorOf(p) {
+    const c = colorCache.get(p);
+    if (c && performance.now() - c.t < 5000) return c.v;
+    let v = "#888";
+    const d = C.pixels(), b = C.borders(p);
+    if (d && b && b.length) {
+        const f = b[0];   // border pixels carry the player's (darker) colour
+        v = `rgb(${Math.min(255, d[f] + 40)},${Math.min(255, d[f + 1] + 40)},${Math.min(255, d[f + 2] + 40)})`;
+    }
+    colorCache.set(p, { v, t: performance.now() });
+    return v;
+}
+// troop strength 0..150 per px -> red .. amber .. green
+const health = den => `hsl(${Math.round(Math.max(0, Math.min(1, den / 150)) * 120)}, 75%, 52%)`;
+
+let last = "";
+setInterval(() => {
+    try {
+        if (!box.isConnected) document.body.appendChild(box);
+        const on = prefs.enabled && C.state() === 1 && !C.isSpawnPhase() && !!window.__fxHooks?.includes("hideLeaderboard");
+        window.__fxHideLb = on;
+        box.style.display = on ? "block" : "none";
+        if (!on) return;
+        const me = C.me(), land = C.lands(), bal = C.balances();
+        let ids = C.alivePlayers();
+        if (filter === "humans") ids = ids.filter(p => !C.isBot(p) || p === me);
+        ids.sort((a, b) => land[b] - land[a]);
+        const top = ids.slice(0, 10), myRank = ids.indexOf(me);
+        const rows = top.map((p, i) => [p, i + 1]);
+        if (myRank >= 10) rows.push([me, myRank + 1, true]);
+        const max = Math.max(1, land[ids[0]] || 1);
+        const key = rows.map(([p, r]) => p + ":" + r + ":" + land[p] + ":" + Math.round(bal[p] / 50)).join("|") + filter;
+        if (key === last) return;
+        last = key;
+        box.querySelector(".rows").innerHTML = rows.map(([p, r, gap]) => {
+            const den = land[p] ? bal[p] / land[p] : 0, bot = C.isBot(p);
+            const cls = ["r", p === me ? "me" : "", bot ? "bot" : "", p !== me && C.isTeamGame() && C.allied(p, me) ? "ally" : "", gap ? "gap" : ""].join(" ");
+            const name = C.nameOf(p).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+            return `<div class="${cls}"><span class="n">${r}</span><span class="dot" style="background:${colorOf(p)}"></span>`
+                + `<span class="nm">${name}${bot ? '<span class="tag">BOT</span>' : ""}</span><span class="v">${C.fmt(land[p])}</span>`
+                + `<span></span><span></span><div class="bar"><i style="width:${(100 * land[p] / max).toFixed(1)}%;background:${health(den)}"></i></div></div>`;
+        }).join("");
+    } catch (e) { console.error("[crimson lb]", e); }
+}, 250);

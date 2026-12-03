@@ -75,6 +75,12 @@ export default (/** @type {ModUtils} */ modUtils) => {
             modUtils.replaceOne(/(\w+)=Math\.floor\(\.97\*\1\),\((\w+)=document\.createElement\("canvas"\)\)\.width=\1,\2\.height=(\w+),/g,
                 "$1=Math.floor(.97*$1*(window.__fxLbScale||1)),$3=Math.floor($3*(window.__fxLbScale||1)),window.__fxLbW=$1,($2=document.createElement(\"canvas\")).width=$1,$2.height=$3,");
         });
+        // Crimson draws its own leaderboard (bars, bot tags); skip the game's
+        tryHook("hideLeaderboard", () => {
+            const cv = modUtils.matchOne(/\((\w+)=document\.createElement\("canvas"\)\)\.width=(\w+),\1\.height=(\w+),(\w+)=\1\.getContext\("2d",\{alpha:!0\}\),(\w+)=\.025\*\2/g)[1];
+            modUtils.replaceOne(new RegExp("(this\\.\\w+=function\\(\\)\\{)(\\w+\\.drawImage\\(" + cv + ",(\\w+)\\.(\\w+),\\3\\.\\4\\)\\})", "g"),
+                "$1if(window.__fxHideLb)return;$2");
+        });
 
         // Quick emojis: send one, and read the current 9
         tryHook("emojis", () => {

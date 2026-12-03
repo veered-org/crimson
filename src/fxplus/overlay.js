@@ -302,7 +302,7 @@ function render() {
         ctx.font = `bold ${Math.max(11, Math.round(13 * (window.devicePixelRatio || 1)))}px Lexend, Trebuchet MS`;
         ctx.textAlign = "center"; ctx.textBaseline = "middle";
         for (const c of emptyLayer.comps.slice(0, 12)) {
-            if ((c.px < 400 && !c.touchesMe) || c.px > 0.12 * emptyLayer.img.width * emptyLayer.img.height * emptyLayer.k * emptyLayer.k) continue;
+            if (!c.touchesMe || c.px > 0.12 * emptyLayer.img.width * emptyLayer.img.height * emptyLayer.k * emptyLayer.k) continue;
             const x = X(c.x), y = Y(c.y);
             if (x < 0 || y < 0 || x > cv.width || y > cv.height) continue;
             const label = C.fmt(c.px) + " px empty";

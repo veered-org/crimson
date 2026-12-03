@@ -76,6 +76,10 @@ setInterval(() => {
         const codes = (window.__fx.settings?.customQuickEmojisEnabled && window.__fx.settings.customQuickEmojis?.length === 9)
             ? window.__fx.settings.customQuickEmojis.map(Number) : window.__fxQuickEmojis();
         render(codes);
-        Object.assign(bar.style, { display: "grid", left: gap / s + "px", top: (gap + (window.__fxLbH || window.__fxLbW * 1.105) + gap * 0.6) / s + "px", width: window.__fxLbW / s + "px" });
+        const lb = document.getElementById("pc-lb");
+        if (lb && lb.style.display !== "none") {
+            const r = lb.getBoundingClientRect();
+            Object.assign(bar.style, { display: "grid", left: r.left + "px", top: (r.bottom + 8) + "px", width: r.width + "px" });
+        } else Object.assign(bar.style, { display: "grid", left: gap / s + "px", top: (gap + (window.__fxLbH || window.__fxLbW * 1.105) + gap * 0.6) / s + "px", width: window.__fxLbW / s + "px" });
     } catch (e) { console.error("[crimson emojibar]", e); }
 }, 300);
