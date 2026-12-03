@@ -4,14 +4,15 @@ A client for [Territorial.io](https://territorial.io), built on [FX Client](http
 
 **Play:** https://veered-org.github.io/crimson/
 
+## How to play (with login)
+Open https://veered-org.github.io/crimson/play.html, drag **Crimson** to your bookmarks bar, go to https://territorial.io/crimson and click the bookmark.
+
 ## What it adds
-- Interest panel: troops, next payout, interest, cap timer, income, players
-- Expand key (G) and a highlighted best target you can click
-- Map layers: border pressure, empty land, spawn rating, player notes
-- Second-screen dashboard with live charts, alerts and post-game reports
-- Scouting notes on players, replay coach
-- Sharper maps with terrain relief, Lexend font, crimson theme
-- Simple settings with an attack-% key editor
+- Own main menu, leaderboard (land/health bars, bot tags, your notes), attack-% bar and top-right panel (troops, land-income countdown, interest, income, players)
+- Keys: G expand into empty land, B attack the best target, hold V strength view, ? shows all keys; A/F/S/D attack-% presets
+- Map: best target (click to attack), incoming-attack arrows, border pressure, empty land, spawn rating, click a leaderboard name to find a player
+- Peace button, alerts, message box, scouting notes, post-game report + replay coach, second-screen dashboard
+- Sharper maps with terrain relief, Lexend font, crimson theme; every replaced piece can be switched off in Settings
 
 ## Build
 ```
