@@ -255,7 +255,7 @@ function sample() {
         if (land[p] > G.peakLand[p]) G.peakLand[p] = land[p];
         if (land[p] > 0) aliveNow++;
         else if (G.peakLand[p] > 0 && !G.place[p]) {
-            G.place[p] = Math.max(2, aliveNow + 1);
+            G.place[p] = Math.max(2, stillAlive + 1);
             const killer = (t - G.lastAttackAt[p] < 30) ? G.lastAttacker[p] : -1;
             G.killedBy[p] = killer;
             if (p === me) {

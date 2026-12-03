@@ -2,7 +2,7 @@
 // menu background and the in-game terrain, smooth territory edges, terrain relief.
 import { prefs } from "./prefs.js";
 
-const MAX_PIXELS = 16e6;   // cap for the upscaled copy
+const MAX_PIXELS = 6e6;   // cap for the upscaled copy
 let hq = null;             // { src, w, h, sig, canvas, building }
 let lastCheck = 0;
 
@@ -92,9 +92,13 @@ function hqFor(img) {
     if (now - lastCheck > 1500) {
         lastCheck = now;
         const sig = signature(img);
-        if (sig !== hq.sig) {
-            hq.sig = sig;
-            try { hq.canvas = build(img); } catch (e) { console.error("[crimson gfx]", e); hq.canvas = null; }
+        if (sig !== hq.sig && !hq.pending) {
+            hq.pending = true;
+            const target = hq;
+            setTimeout(() => {           // build outside the draw call; the plain map shows meanwhile
+                try { target.canvas = build(img); target.sig = sig; } catch (e) { console.error("[crimson gfx]", e); target.canvas = null; target.sig = sig; }
+                target.pending = false;
+            }, 300);
         }
     }
     return hq.canvas || img;

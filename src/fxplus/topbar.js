@@ -36,10 +36,11 @@ const segEls = () => el.querySelectorAll(".seg");
 let lastGain = null;
 
 // troops + tick counter now live in the top-right panel (hud.js); this loop just keeps them live every frame
+let lastKey = "";
 function frame() {
     requestAnimationFrame(frame);
     const on = prefs.enabled && C.inGame() && !C.isSpawnPhase() && C.alive(C.me()) && window.__fxHooks?.includes("hideBalance");
-    window.__fxHideBalance = prefs.enabled && prefs.hud && C.state() !== 0 && !!window.__fxHooks?.includes("hideBalance");
+    window.__fxHideBalance = !!window.__fxHideStats && !!window.__fxHooks?.includes("hideBalance");
     el.style.display = "none";
     if (!on) return;
     const tr = document.getElementById("fxp-troops");
@@ -47,6 +48,9 @@ function frame() {
     const me = C.me(), bal = C.balances()[me], soft = C.softCap(me);
     // land income is paid every 100 ticks (~5.6 s); count it down in 10 steps like the old FX bars
     const phase = Math.floor((C.tick() % 100) / 10);
+    const key = Math.round(bal) + ":" + phase + ":" + (bal >= soft) + ":" + Math.round(1000 * bal / Math.max(1, soft));
+    if (key === lastKey) return;
+    lastKey = key;
     tr.textContent = Math.round(bal).toLocaleString();
     tr.classList.toggle("cap", bal >= soft);
     document.getElementById("fxp-tfill").style.width = Math.min(100, 100 * bal / Math.max(1, soft)).toFixed(1) + "%";

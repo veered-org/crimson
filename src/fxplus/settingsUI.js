@@ -140,7 +140,7 @@ function build() {
             `A = 9%, F = 20%, S −3, D +3 · 1–5 = 10 / 25 / 50 / 75 / 100% · Q halves, E doubles · start at ${SUGGESTED_START}% · quick emojis start with ${flagEmoji(cc)} `);
         const use = Object.assign(document.createElement("button"), { type: "button", textContent: "Use suggested" });
         use.style.marginLeft = "8px";
-        use.onclick = () => { if (window.__crimsonControls?.applySuggested(true)) location.reload(); };
+        use.onclick = () => { if (window.__crimsonControls?.applySuggested(true)) { if (location.hostname === "veered-org.github.io") location.reload(); else use.textContent = "Saved ✓ (full effect next game)"; } };
         box2.append(use);
         controls.nodes.unshift(box2);
         // expand hotkey

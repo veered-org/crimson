@@ -171,7 +171,7 @@ document.addEventListener("click", e => {
   editPlayer(b.dataset.name, r => r.tag = b.dataset.tag);
   if ($("tab-players").classList.contains("on")) renderPlayers();
 });
-document.addEventListener("change", e => {
+document.addEventListener("input", e => {
   if (!e.target.matches("input.note")) return;
   editPlayer(e.target.dataset.name, r => r.note = e.target.value.slice(0, 200));
 });
@@ -254,7 +254,7 @@ const toGame = msg => { try { window.opener && window.opener.postMessage(msg, "*
 window.addEventListener("message", e => { if (e.source === window.opener) handle(e.data || {}); });
 chan.onmessage = e => handle(e.data || {});
 function handle(m) {
-  if (m.type === "store") { remote.fxp_history = m.history; remote.fxp_players = m.players; if ($("tab-games").classList.contains("on")) renderGames(); if ($("tab-players").classList.contains("on")) renderPlayers(); return; }
+  if (m.type === "store") { remote.fxp_history = m.history; remote.fxp_players = m.players; if ($("tab-games").classList.contains("on")) renderGames(); if ($("tab-players").classList.contains("on") && !document.activeElement?.matches?.("input.note")) renderPlayers(); return; }
   if (m.type === "snapshot") { lastSnap = m.data; lastSnapAt = Date.now(); renderLive(); }
   if (m.type === "report") { colorMap.clear(); if ($("tab-games").classList.contains("on")) renderGames(); }
 }
@@ -293,7 +293,7 @@ function renderLive() {
     (s.neighbors || []).map(n => `<tr><td class="ellip">${n.ally ? "🤝 " : ""}${esc(n.name)}${n.bot ? ' <span class="tag">bot</span>' : ""}${n.badge?.tag === "good" ? ' <span class="tag good">★</span>' : n.badge?.tag === "bad" ? ' <span class="tag bad">✗</span>' : ""}</td>
       <td class="num">${fmt(n.bal)}</td><td class="num" style="color:${n.ally ? "var(--info)" : n.ratio >= 1.5 ? "var(--critical)" : n.ratio >= 0.8 ? "var(--warning)" : "var(--good)"}">${n.ratio.toFixed(2)}</td><td class="num">${fmt(n.border)}</td></tr>`).join("");
   const db = players();
-  $("ingame").innerHTML = `<tr><th>Player</th><th></th><th>Note</th></tr>` + (s.humans || []).sort((a, b) => b.land - a.land).map(h => {
+  if (!document.activeElement?.matches?.("#ingame input.note")) $("ingame").innerHTML = `<tr><th>Player</th><th></th><th>Note</th></tr>` + (s.humans || []).sort((a, b) => b.land - a.land).map(h => {
     const r = db[h.name.trim()];
     return `<tr><td class="ellip" title="${esc(h.name)}">${esc(h.name)} ${tagHtml(r)}</td><td>${tagButtons(h.name.trim())}</td><td><input class="note" data-name="${esc(h.name.trim())}" value="${esc(r?.note || "")}" placeholder="note"></td></tr>`;
   }).join("");
@@ -373,8 +373,10 @@ function renderPlayers() {
   $("ptable").querySelectorAll("th[data-s]").forEach(th => th.onclick = () => { psort = th.dataset.s; renderPlayers(); });
 }
 $("psearch").oninput = renderPlayers;
-$("pexport").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([localStorage.getItem("fxp_players") || "{}"], { type: "application/json" })); a.download = "crimson-players.json"; a.click(); };
-$("pimport").onclick = () => { const i = document.createElement("input"); i.type = "file"; i.accept = ".json"; i.onchange = async () => { const db = players(); Object.assign(db, JSON.parse(await i.files[0].text())); localStorage.setItem("fxp_players", JSON.stringify(db)); chan.postMessage({ type: "notesChanged" }); renderPlayers(); }; i.click(); };
+$("pexport").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(players())], { type: "application/json" })); a.download = "crimson-players.json"; a.click(); };
+$("pimport").onclick = () => { const i = document.createElement("input"); i.type = "file"; i.accept = ".json"; i.onchange = async () => { const db = players(); const incoming = JSON.parse(await i.files[0].text()); Object.assign(db, incoming);
+  if (remote.fxp_players !== undefined) { remote.fxp_players = JSON.stringify(db); for (const r of Object.values(incoming)) toGame({ type: "setPlayer", name: r.name, tag: r.tag || "", note: r.note || "" }); }
+  else localStorage.setItem("fxp_players", JSON.stringify(db)); chan.postMessage({ type: "notesChanged" }); renderPlayers(); }; i.click(); };
 window.addEventListener("storage", e => { if (e.key === "fxp_history" && $("tab-games").classList.contains("on")) renderGames(); });
 </script>
 </body>

@@ -70,7 +70,7 @@ if (!localStorage.getItem("crimson_controls_v2")) {
     const t = setInterval(() => {
         if (quickEmojiCodes() || ++tries > 60) {
             clearInterval(t);
-            if (applySuggested(!!localStorage.getItem("crimson_controls_v1"))) { localStorage.setItem("crimson_controls_v2", "1"); location.reload(); }
+            if (applySuggested(false)) { localStorage.setItem("crimson_controls_v2", "1"); if (location.hostname === "veered-org.github.io") location.reload(); }
         }
     }, 500);
 }

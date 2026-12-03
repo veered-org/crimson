@@ -38,6 +38,7 @@ card.addEventListener("click", () => toggle(false));
 document.addEventListener("keydown", e => {
     const t = e.target;
     if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+    if (window.__crimsonKeyListening) return;
     if (e.key === "?" || (e.key === "Escape" && card.style.display === "block")) {
         if (!card.isConnected) document.body.appendChild(card);
         const open = e.key === "?" && card.style.display !== "block";

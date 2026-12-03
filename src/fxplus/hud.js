@@ -115,18 +115,17 @@ function toast(a) {
 /* ---------- dashboard on the left monitor ---------- */
 let dash = null;
 export async function openDashboard() {
-    let feats = "width=1280,height=860";
+    const url = location.hostname !== "veered-org.github.io" ? "https://veered-org.github.io/crimson/dashboard.html" : "dashboard.html";
+    // open within the click (popup blockers), then move it to the left-most screen
+    dash = window.open(url, "fxplus-dashboard", "width=1280,height=860,popup=yes");
+    try { dash?.focus(); } catch { }
     try {
-        if ("getScreenDetails" in window) {
+        if (dash && "getScreenDetails" in window) {
             const sd = await window.getScreenDetails();
             const left = sd.screens.reduce((a, b) => (b.left < a.left ? b : a));
-            if (sd.screens.length > 1 || left !== sd.currentScreen)
-                feats = `left=${left.availLeft},top=${left.availTop},width=${left.availWidth},height=${left.availHeight}`;
+            if (sd.screens.length > 1) { dash.moveTo(left.availLeft, left.availTop); dash.resizeTo(left.availWidth, left.availHeight); }
         }
-    } catch (e) { console.warn("[fxplus] screen details unavailable", e); }
-    const url = location.hostname !== "veered-org.github.io" ? "https://veered-org.github.io/crimson/dashboard.html" : "dashboard.html";
-    dash = window.open(url, "fxplus-dashboard", feats + ",popup=yes");
-    try { dash?.focus(); } catch { }
+    } catch (e) { console.warn("[crimson] screen details unavailable", e); }
 }
 $("fxp-dash").onclick = openDashboard;
 $("fxp-peace").onclick = e => { e.stopPropagation(); window.__fxPeace?.act?.(); };
@@ -144,7 +143,10 @@ function onDashMessage(m) {
 }
 channel.onmessage = e => onDashMessage(e.data);
 // the dashboard may live on another site (extension mode): talk through window.postMessage too
-window.addEventListener("message", e => { if (dash && e.source === dash) onDashMessage(e.data); });
+window.addEventListener("message", e => {
+    if (e.origin === "https://veered-org.github.io" && e.data?.type === "hello" && e.source && e.source !== window) dash = e.source;
+    if (dash && e.source === dash) onDashMessage(e.data);
+});
 function post(msg) {
     try { channel.postMessage(msg); } catch { }
     try { if (dash && !dash.closed) dash.postMessage(msg, "*"); } catch { }
@@ -197,10 +199,11 @@ function ensureAttached() {
 function updateHud() {
     ensureAttached();
     const G = tracker.current();
-    const show = prefs.enabled && prefs.hud && G && C.inGame() && !C.isSpawnPhase() && C.alive(C.me());
+    // visible for the whole game (also when dead, spectating or on the end screen) except spawn selection
+    const show = prefs.enabled && prefs.hud && C.state() !== 0 && !C.isSpawnPhase() && !!window.__fxHooks?.includes("hideStats");
     hud.style.display = show ? "block" : "none";
-    window.__fxHideStats = prefs.enabled && prefs.hud && C.state() !== 0;
-    if (!show || !G.timer) return;
+    window.__fxHideStats = show;
+    if (!show || !G || !G.timer) return;
     const t = G.timer;
     $("fxp-rate").textContent = (t.rate / 100).toFixed(2) + "%";
     $("fxp-fill").style.width = Math.min(100, t.fill * 100).toFixed(1) + "%";

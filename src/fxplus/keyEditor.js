@@ -60,8 +60,10 @@ export function buildKeyEditor(fxContainer) {
         cap.title = "Click, then press a key";
         cap.onclick = () => {
             cap.classList.add("listen"); cap.textContent = "PRESS";
+            window.__crimsonKeyListening = true;
             const on = e => {
                 e.preventDefault(); e.stopPropagation();
+                window.__crimsonKeyListening = false;
                 document.removeEventListener("keydown", on, true);
                 cap.classList.remove("listen");
                 if (e.key !== "Escape") { k.key = e.key.length === 1 ? e.key.toLowerCase() : e.key; persist(); }

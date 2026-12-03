@@ -177,7 +177,7 @@ menu.innerHTML = `
   <div class="foot"></div>`;
 const mcss = document.createElement("style");
 mcss.textContent = `
-body > .pc-gone, body.pc-main > button.fx-box, body.pc-main > input.fx-box, body.pc-main > div.fx-box { display: none !important; }
+body > .pc-gone { display: none !important; }
 #pc-menu { position: fixed; inset: 0; z-index: 2; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 30px;
   font-family: Lexend, "Trebuchet MS", sans-serif; pointer-events: none; padding-bottom: 3vh; }
 #pc-menu > * { pointer-events: auto; }
@@ -249,7 +249,17 @@ function tick() {
     const buttons = [...document.querySelectorAll("body > button.fx-box")];
     // (re)assign roles whenever the game builds a fresh set of menu buttons (e.g. after leaving a game)
     const fresh = buttons.filter(b => !b.dataset.pcRole);
-    if (fresh.length >= 7) fresh.slice(0, 7).forEach((b, i) => b.dataset.pcRole = ROLES[i]);
+    if (fresh.length >= 7) {
+        fresh.slice(0, 7).forEach((b, i) => b.dataset.pcRole = ROLES[i]);
+        // sanity check: if the game's own "Multiplayer" word sits on another button, fix the roles by text
+        const mw = gameWord(411, "Multiplayer");
+        const byText = fresh.find(b => b.innerText.includes(mw));
+        if (byText && byText.dataset.pcRole !== "multi") {
+            const i0 = fresh.indexOf(byText);
+            fresh.forEach(b => delete b.dataset.pcRole);
+            fresh.slice(i0, i0 + 7).forEach((b, i) => b.dataset.pcRole = ROLES[i]);
+        }
+    }
     game = {};
     const own = prefs.uiMenu !== false;
     for (const b of buttons) if (b.dataset.pcRole && b.isConnected) { game[b.dataset.pcRole] = b; b.classList.toggle("pc-gone", own); }

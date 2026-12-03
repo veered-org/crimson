@@ -20,9 +20,11 @@ let strengthLayer = null, strengthAt = 0, strengthHeld = false;
 document.addEventListener("keydown", e => {
     const t = e.target;
     if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+    if (window.__crimsonKeyListening) return;
     if (e.key === "v" || e.key === "V") { if (!strengthHeld) strengthAt = 0; strengthHeld = true; }
 }, true);
 document.addEventListener("keyup", e => { if (e.key === "v" || e.key === "V") { strengthHeld = false; strengthLayer = null; } }, true);
+window.addEventListener("blur", () => { strengthHeld = false; strengthLayer = null; });
 // each territory tinted by its troop density (troops per px, 0 -> 150)
 function buildStrengthLayer() {
     const d = C.pixels(), v = C.view();
@@ -327,17 +329,20 @@ document.head.appendChild(Object.assign(document.createElement("style"), { textC
   font: 600 12px Lexend, "Trebuchet MS", sans-serif; color: #fff; padding: 4px 11px; border-radius: 999px;
   background: rgba(150,12,36,.9); border: 1px solid #ffd640; box-shadow: 0 3px 12px rgba(0,0,0,.5); }
 #pc-bt-tag:hover { background: #c4122e; transform: translate(-50%, -50%) scale(1.06); }` }));
-let tagShown = false;
+let tagShown = false, lastPos = 0, posKey = "";
 
 function render() {
     requestAnimationFrame(render);
     if (!tag.isConnected) document.body.appendChild(tag);
     if (!tagShown) tag.style.display = "none";
     tagShown = false;
-    if (cv.width !== base.width || cv.height !== base.height) { cv.width = base.width; cv.height = base.height; }
-    const r = base.getBoundingClientRect();
-    cv.style.left = r.left + "px"; cv.style.top = r.top + "px";
-    cv.style.width = r.width + "px"; cv.style.height = r.height + "px";
+    if (cv.width !== base.width || cv.height !== base.height) { cv.width = base.width; cv.height = base.height; lastPos = 0; }
+    if (performance.now() - lastPos > 250) {
+        lastPos = performance.now();
+        const r = base.getBoundingClientRect();
+        const k = r.left + "," + r.top + "," + r.width + "," + r.height;
+        if (k !== posKey) { posKey = k; cv.style.left = r.left + "px"; cv.style.top = r.top + "px"; cv.style.width = r.width + "px"; cv.style.height = r.height + "px"; }
+    }
     ctx.clearRect(0, 0, cv.width, cv.height);
     if (!C.inGame() || !prefs.enabled) return;
     const v = C.view();

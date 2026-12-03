@@ -63,13 +63,15 @@ document.addEventListener("keydown", e => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const tt = e.target;
     if (tt && (tt.tagName === "INPUT" || tt.tagName === "TEXTAREA" || tt.isContentEditable)) return;
+    if (window.__crimsonKeyListening) return;
     if (prefs.attackKey && e.key.toLowerCase() === prefs.attackKey.toLowerCase() && C.inGame()) {
-        e.preventDefault(); e.stopPropagation(); attackBestTarget(); return;
+        if (attackBestTarget()) { e.preventDefault(); e.stopPropagation(); }
+        return;
     }
 }, true);
 
 document.addEventListener("keydown", e => {
-    if (!prefs.expandKey || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!prefs.expandKey || e.ctrlKey || e.metaKey || e.altKey || window.__crimsonKeyListening) return;
     const t = e.target;
     if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
     if (e.key.toLowerCase() !== prefs.expandKey.toLowerCase()) return;

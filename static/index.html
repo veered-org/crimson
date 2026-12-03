@@ -64,7 +64,7 @@ body:not(.pc-ready) > button, body:not(.pc-ready) > input, body:not(.pc-ready) >
   </style>
   <script>
     // no offline cache: remove any old service worker + caches so updates always load
-    if ("serviceWorker" in navigator) navigator.serviceWorker.getRegistrations().then(function (rs) {
+    if (location.hostname === "veered-org.github.io" && "serviceWorker" in navigator) navigator.serviceWorker.getRegistrations().then(function (rs) {
       if (!rs.length) return;
       Promise.all(rs.map(function (r) { return r.unregister(); }))
         .then(function () { return window.caches ? caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }) : 0; })

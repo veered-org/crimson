@@ -31,6 +31,8 @@ track.addEventListener("pointermove", e => { if (track.hasPointerCapture(e.point
 bar.addEventListener("wheel", e => { e.preventDefault(); e.stopPropagation(); kf()?.setRelative?.(e.deltaY > 0 ? STEP : 1 / STEP); repaint(); }, { passive: false });
 for (const t of ["mousedown", "mouseup", "click", "touchstart"]) bar.addEventListener(t, e => e.stopPropagation());
 
+const fill = bar.querySelector(".fill"), trEl = bar.querySelector(".tr"), pcEl = bar.querySelector(".pc");
+let lastKey = "";
 function frame() {
     requestAnimationFrame(frame);
     if (!bar.isConnected) document.body.appendChild(bar);
@@ -39,8 +41,11 @@ function frame() {
     bar.style.display = on ? "flex" : "none";
     if (!on) return;
     const pct = kf().getAbsolute(), bal = C.balances()[C.me()] || 0;
-    bar.querySelector(".fill").style.width = (100 * pct).toFixed(1) + "%";
-    bar.querySelector(".tr").textContent = Math.floor(bal * pct).toLocaleString();
-    bar.querySelector(".pc").textContent = (pct < 0.1 ? (100 * pct).toFixed(1) : Math.round(100 * pct)) + "%";
+    const key = pct + ":" + Math.floor(bal * pct);
+    if (key === lastKey) return;
+    lastKey = key;
+    fill.style.width = (100 * pct).toFixed(1) + "%";
+    trEl.textContent = Math.floor(bal * pct).toLocaleString();
+    pcEl.textContent = (pct < 0.1 ? (100 * pct).toFixed(1) : Math.round(100 * pct)) + "%";
 }
 requestAnimationFrame(frame);
