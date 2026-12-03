@@ -137,13 +137,16 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
 $("fs").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
 
 /* storage */
-const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+// data comes from the game window when it lives on another site (extension mode); else from localStorage
+const remote = {};
+const load = (k, d) => { try { return JSON.parse(remote[k] ?? localStorage.getItem(k)) ?? d; } catch { return d; } };
 const players = () => load("fxp_players", {});
 const history = () => load("fxp_history", []);
 function editPlayer(name, fn) {
   const db = players();
   db[name] ??= { name, games: 0, wins: 0, placeSum: 0, peakShareSum: 0, bestShare: 0, attacksOnMe: 0, troopsOnMe: 0, killedMe: 0, iKilled: 0, attacksPerMin: 0, firstSeen: Date.now(), lastSeen: 0, tag: "", note: "" };
   fn(db[name]);
+  if (remote.fxp_players !== undefined) { remote.fxp_players = JSON.stringify(db); toGame({ type: "setPlayer", name, tag: db[name].tag, note: db[name].note }); return; }
   localStorage.setItem("fxp_players", JSON.stringify(db));
   chan.postMessage({ type: "notesChanged" });
 }
@@ -247,12 +250,16 @@ function colorFor(name, me) {
 /* ---------- live ---------- */
 const chan = new BroadcastChannel("fxplus");
 let lastSnap = null, lastSnapAt = 0, lastChartAt = 0;
-chan.onmessage = e => {
-  const m = e.data || {};
+const toGame = msg => { try { window.opener && window.opener.postMessage(msg, "*"); } catch {} };
+window.addEventListener("message", e => { if (e.source === window.opener) handle(e.data || {}); });
+chan.onmessage = e => handle(e.data || {});
+function handle(m) {
+  if (m.type === "store") { remote.fxp_history = m.history; remote.fxp_players = m.players; if ($("tab-games").classList.contains("on")) renderGames(); if ($("tab-players").classList.contains("on")) renderPlayers(); return; }
   if (m.type === "snapshot") { lastSnap = m.data; lastSnapAt = Date.now(); renderLive(); }
   if (m.type === "report") { colorMap.clear(); if ($("tab-games").classList.contains("on")) renderGames(); }
-};
+}
 chan.postMessage({ type: "hello" });
+toGame({ type: "hello" });
 setInterval(() => {
   const live = lastSnap?.live && Date.now() - lastSnapAt < 5000;
   $("status").innerHTML = `<span class="dot ${live ? "live" : ""}"></span>` + (live ? (lastSnap.spawn ? "Spawn selection" : "Live · " + fmtTime(lastSnap.elapsed)) : "Waiting for game");

@@ -1,0 +1,39 @@
+[
+  {
+    "id": 1,
+    "priority": 2,
+    "action": {
+      "type": "block"
+    },
+    "condition": {
+      "regexFilter": "^https://fxclient\\.github\\.io/FXclient/sw2?\\.js",
+      "resourceTypes": [
+        "script",
+        "other",
+        "xmlhttprequest"
+      ]
+    }
+  },
+  {
+    "id": 2,
+    "priority": 1,
+    "action": {
+      "type": "redirect",
+      "redirect": {
+        "regexSubstitution": "https://veered-org.github.io/crimson/\\1"
+      }
+    },
+    "condition": {
+      "regexFilter": "^https://fxclient\\.github\\.io/FXclient/(.+\\.(?:js|css|png|ico|ttf|json|txt|svg|webp)(?:\\?.*)?)$",
+      "resourceTypes": [
+        "script",
+        "stylesheet",
+        "image",
+        "font",
+        "xmlhttprequest",
+        "media",
+        "other"
+      ]
+    }
+  }
+]

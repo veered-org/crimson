@@ -1,0 +1,2 @@
+html, body { background: #12060b !important; }
+body:not(.pc-ready) > button, body:not(.pc-ready) > input, body:not(.pc-ready) > div.fx-box { visibility: hidden; }

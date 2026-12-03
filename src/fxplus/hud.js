@@ -118,17 +118,29 @@ export async function openDashboard() {
                 feats = `left=${left.availLeft},top=${left.availTop},width=${left.availWidth},height=${left.availHeight}`;
         }
     } catch (e) { console.warn("[fxplus] screen details unavailable", e); }
-    dash = window.open("dashboard.html", "fxplus-dashboard", feats + ",popup=yes");
+    const url = /fxclient\.github\.io$/.test(location.hostname) ? "https://veered-org.github.io/crimson/dashboard.html" : "dashboard.html";
+    dash = window.open(url, "fxplus-dashboard", feats + ",popup=yes");
     try { dash?.focus(); } catch { }
 }
 $("fxp-dash").onclick = openDashboard;
 
 const channel = new BroadcastChannel("fxplus");
-channel.onmessage = e => {
-    const m = e.data || {};
-    if (m.type === "hello") pushSnapshot(true);
+function onDashMessage(m) {
+    if (!m || typeof m !== "object") return;
+    if (m.type === "hello") { sendStore(); pushSnapshot(true); }
     if (m.type === "notesChanged") scouting.reload?.();
-};
+    if (m.type === "setPlayer" && m.name) { if ("tag" in m) scouting.setTag(m.name, m.tag); if ("note" in m) scouting.setNote(m.name, m.note); sendStore(); }
+}
+channel.onmessage = e => onDashMessage(e.data);
+// the dashboard may live on another site (extension mode): talk through window.postMessage too
+window.addEventListener("message", e => { if (dash && e.source === dash) onDashMessage(e.data); });
+function post(msg) {
+    try { channel.postMessage(msg); } catch { }
+    try { if (dash && !dash.closed) dash.postMessage(msg, "*"); } catch { }
+}
+function sendStore() {
+    post({ type: "store", history: localStorage.getItem("fxp_history") || "[]", players: localStorage.getItem("fxp_players") || "{}" });
+}
 
 function snapshot() {
     const G = tracker.current(), me = C.me();
@@ -162,7 +174,7 @@ function pushSnapshot(force) {
     const now = Date.now();
     if (!force && now - lastPush < 700) return;
     lastPush = now;
-    try { channel.postMessage({ type: "snapshot", data: snapshot() }); } catch (e) { console.error(e); }
+    try { post({ type: "snapshot", data: snapshot() }); } catch (e) { console.error(e); }
 }
 
 /* ---------- HUD refresh ---------- */
@@ -196,7 +208,7 @@ tracker.onUpdate(ev => {
     if (ev.type === "alert" && prefs.alertsOnMap) toast(ev.alert);
     if (ev.type === "tick") { updateHud(); pushSnapshot(false); }
     if (ev.type === "start") report.style.display = "none";
-    if (ev.type === "report") { showReport(ev.report); channel.postMessage({ type: "report", data: ev.report }); updateHud(); pushSnapshot(true); }
+    if (ev.type === "report") { showReport(ev.report); post({ type: "report", data: ev.report }); sendStore(); updateHud(); pushSnapshot(true); }
 });
 setInterval(() => { if (!tracker.current()) { updateHud(); pushSnapshot(false); } }, 1500);
 

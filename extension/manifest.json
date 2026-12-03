@@ -1,0 +1,39 @@
+{
+  "manifest_version": 3,
+  "name": "Crimson Client",
+  "version": "1.0",
+  "description": "Runs Crimson Client on fxclient.github.io (where the game's login check works).",
+  "permissions": [
+    "declarativeNetRequest"
+  ],
+  "host_permissions": [
+    "https://fxclient.github.io/*",
+    "https://veered-org.github.io/*"
+  ],
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "crimson",
+        "enabled": true,
+        "path": "rules.json"
+      }
+    ]
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://fxclient.github.io/FXclient/*"
+      ],
+      "run_at": "document_start",
+      "js": [
+        "start.js"
+      ],
+      "css": [
+        "start.css"
+      ]
+    }
+  ],
+  "icons": {
+    "128": "icon128.png"
+  }
+}
