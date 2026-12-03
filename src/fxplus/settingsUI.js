@@ -168,6 +168,19 @@ function build() {
         op.title = "Below the interest cap it waits for the tick after the payout; above the cap it sends at once";
         op.append("Best tick", opIn, Object.assign(document.createElement("span"), { className: "checkmark" }));
         ek.append(sm, op);
+        // attack-best-target key
+        const ak = Object.assign(document.createElement("div"), { className: "pc-key" });
+        ak.append(Object.assign(document.createElement("b"), { textContent: "Attack best target" }), " key ");
+        const akIn = Object.assign(document.createElement("input"), { type: "text", readOnly: true, value: (prefs.attackKey || "").toUpperCase(), placeholder: "none" });
+        akIn.title = "Click, then press a key (Backspace = no key)";
+        akIn.addEventListener("keydown", e => {
+            e.preventDefault(); e.stopPropagation();
+            const k = e.key === "Backspace" || e.key === "Delete" ? "" : e.key.length === 1 ? e.key.toLowerCase() : null;
+            if (k === null) return;
+            setPref("attackKey", k); akIn.value = k.toUpperCase();
+        });
+        ak.append(akIn, Object.assign(document.createElement("span"), { textContent: "Also: click the gold “Best target” tag", style: "color:#c9b3b8;font-size:12px" }));
+        controls.nodes.splice(1, 0, ak);
         controls.nodes.splice(1, 0, ek);
         // friendlier key editor replaces the FX table (same settings array, saved instantly)
         const fxKeys = controls.nodes.find(n => n.classList?.contains("keybinds-input"));

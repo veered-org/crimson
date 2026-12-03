@@ -1,6 +1,7 @@
 // Crimson leaderboard: land bar per player (length = land vs leader, colour = troop strength), bots tagged, you pinned.
 import * as C from "./core.js";
 import { prefs } from "./prefs.js";
+import scouting from "./scouting.js";
 
 const css = `
 #pc-lb { position: fixed; left: 10px; top: 10px; width: 236px; z-index: 18; display: none; font: 12px/1.2 Lexend, "Trebuchet MS", sans-serif; color: #f3e6e8;
@@ -22,6 +23,9 @@ const css = `
 #pc-lb .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 #pc-lb .bot .nm { color: #9b8a8f; font-weight: 400; }
 #pc-lb .tag { font-size: 8.5px; font-weight: 600; letter-spacing: .06em; color: #9b8a8f; border: 1px solid rgba(155,138,143,.45); border-radius: 4px; padding: 0 3px; margin-left: 4px; vertical-align: 1px; }
+#pc-lb .tag.good { color: #8dffb6; border-color: rgba(80,220,130,.5); }
+#pc-lb .tag.bad { color: #ff8a80; border-color: rgba(255,110,100,.5); }
+#pc-lb .tag.strong { color: #ffd35c; border-color: rgba(255,211,92,.5); }
 #pc-lb .v { font-size: 11px; font-variant-numeric: tabular-nums; color: #d9c3c7; }
 #pc-lb .bar { grid-column: 3 / 5; height: 4px; border-radius: 3px; background: rgba(255,255,255,.08); margin-top: 3px; overflow: hidden; }
 #pc-lb .bar i { display: block; height: 100%; border-radius: 3px; }
@@ -80,6 +84,16 @@ function renderTeams(me, land, bal) {
     }).join("");
 }
 
+// your notes on this player: ★ good / ✗ bad / strong (from past games)
+function mark(p) {
+    const b = scouting.badge(C.nameOf(p));
+    if (!b) return "";
+    if (b.tag === "good") return '<span class="tag good">★</span>';
+    if (b.tag === "bad") return '<span class="tag bad">✗</span>';
+    if (b.skill !== null && b.skill >= 60) return '<span class="tag strong">STRONG</span>';
+    return "";
+}
+
 let last = "";
 setInterval(() => {
     try {
@@ -107,7 +121,7 @@ setInterval(() => {
             const cls = ["r", p === me ? "me" : "", bot ? "bot" : "", p !== me && C.isTeamGame() && C.allied(p, me) ? "ally" : "", gap ? "gap" : ""].join(" ");
             const name = C.nameOf(p).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
             return `<div class="${cls}" data-p="${p}" title="Show on map"><span class="n">${r}</span><span class="dot" style="background:${colorOf(p)}"></span>`
-                + `<span class="nm">${name}${bot ? '<span class="tag">BOT</span>' : ""}</span><span class="v">${C.fmt(land[p])}</span>`
+                + `<span class="nm">${name}${bot ? '<span class="tag">BOT</span>' : mark(p)}</span><span class="v">${C.fmt(land[p])}</span>`
                 + `<span></span><span></span><div class="bar"><i style="width:${(100 * land[p] / max).toFixed(1)}%;background:${health(den)}"></i></div></div>`;
         }).join("");
     } catch (e) { console.error("[crimson lb]", e); }
