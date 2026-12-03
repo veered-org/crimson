@@ -68,7 +68,7 @@ body:not(.pc-ready) > button, body:not(.pc-ready) > input, body:not(.pc-ready) >
       if (!rs.length) return;
       Promise.all(rs.map(function (r) { return r.unregister(); }))
         .then(function () { return window.caches ? caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }) : 0; })
-        .then(function () { if (!sessionStorage.getItem("pc-sw-cleared")) { sessionStorage.setItem("pc-sw-cleared", "1"); location.reload(); } });
+        .then(function () { if (location.hostname === "veered-org.github.io" && !sessionStorage.getItem("pc-sw-cleared")) { sessionStorage.setItem("pc-sw-cleared", "1"); location.reload(); } });
     });
   </script>
 </head>

@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Play Crimson Client</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="favicon.ico">
+<style>
+@font-face{font-family:Lexend;src:url(fonts/Lexend_Regular.ttf);font-weight:400}@font-face{font-family:Lexend;src:url(fonts/Lexend_Bold.ttf);font-weight:700}
+html,body{margin:0;min-height:100%;background:radial-gradient(ellipse at 50% 30%,#3a0d18,#12060b 70%);color:#f3e6e8;font:15px Lexend,"Trebuchet MS",sans-serif}
+main{max-width:560px;margin:0 auto;padding:7vh 20px;text-align:center}
+img{width:min(520px,90vw);height:auto;filter:drop-shadow(0 10px 30px rgba(179,18,46,.35))}
+ol{text-align:left;display:inline-block;margin:28px 0;padding-left:22px;line-height:2}
+.bm{display:inline-block;padding:10px 22px;border-radius:12px;font-weight:700;color:#fff;text-decoration:none;cursor:grab;
+  background:linear-gradient(180deg,#E0475F,#8E0E24);border:1px solid #F28A9A;box-shadow:0 6px 20px rgba(0,0,0,.45)}
+.go{display:inline-block;margin-top:6px;padding:12px 26px;border-radius:12px;color:#fbecee;text-decoration:none;font-weight:700;
+  background:rgba(60,14,26,.9);border:1px solid rgba(224,71,95,.6)}
+.go:hover{background:rgba(140,16,40,.9)}
+small{color:#b89aa1}
+</style></head><body><main>
+<img src="assets/logo_title.png" alt="Crimson Client">
+<ol>
+<li>Drag this to your bookmarks bar: <a class="bm" href="javascript:(()=>{const%20B='https://veered-org.github.io/crimson/',L='https://territorial.io/crimson',H=location.hostname;if(!/(%5E|%5C.)territorial%5C.io%24|%5Efxclient%5C.github%5C.io%24/.test(H)||document.querySelector('script[src*=&quot;game.js&quot;]')||document.getElementById('canvasA')){location.href=L;return}document.title='Loading%20Crimson%E2%80%A6';fetch(B+'index.html?'+Date.now()).then(r=>r.text()).then(h=>{h=h.replace(/%3Chead>/i,'%3Chead>%3Cbase%20href=&quot;'+B+'&quot;>');document.open();document.write(h);document.close()}).catch(e=>alert('Crimson%20could%20not%20load:%20'+e))})()" onclick="event.preventDefault()">Crimson</a></li>
+<li>Open the launch page, then click the <b>Crimson</b> bookmark.</li>
+</ol>
+<div><a class="go" href="https://territorial.io/crimson">Open launch page</a></div>
+<p><small>The launch page is on territorial.io, so you stay logged in and the login check works.</small></p>
+</main></body></html>

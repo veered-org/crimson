@@ -120,7 +120,7 @@ export async function openDashboard() {
                 feats = `left=${left.availLeft},top=${left.availTop},width=${left.availWidth},height=${left.availHeight}`;
         }
     } catch (e) { console.warn("[fxplus] screen details unavailable", e); }
-    const url = /fxclient\.github\.io$/.test(location.hostname) ? "https://veered-org.github.io/crimson/dashboard.html" : "dashboard.html";
+    const url = location.hostname !== "veered-org.github.io" ? "https://veered-org.github.io/crimson/dashboard.html" : "dashboard.html";
     dash = window.open(url, "fxplus-dashboard", feats + ",popup=yes");
     try { dash?.focus(); } catch { }
 }
