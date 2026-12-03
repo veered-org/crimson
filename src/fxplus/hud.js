@@ -6,7 +6,7 @@ import { prefs, setPref, prefLabels } from "./prefs.js";
 import { escapeHtml as esc } from "../utils.js";
 
 const css = `
-#fxp-hud{position:fixed;right:10px;top:10px;width:220px;z-index:20;font:12px Lexend,"Trebuchet MS",sans-serif;color:#eef;
+#fxp-hud{position:fixed;right:10px;top:10px;width:220px;pointer-events:auto;z-index:20;font:12px Lexend,"Trebuchet MS",sans-serif;color:#eef;
  background:rgba(8,12,28,.74);border:1px solid rgba(255,255,255,.25);border-radius:8px;padding:8px 9px;display:none;user-select:none}
 #fxp-hud .row{display:flex;justify-content:space-between;align-items:center;gap:6px;margin:2px 0}
 #fxp-hud .bar{height:9px;background:rgba(255,255,255,.12);border-radius:5px;overflow:hidden;margin:3px 0 5px}
@@ -22,6 +22,7 @@ const css = `
 #fxp-hud #fxp-tfill{height:100%;background:linear-gradient(90deg,#8E0E24,#E0475F 70%,#ffd35c);transition:width .2s}
 #fxp-hud .xp{margin-top:6px;padding:5px 8px;border-radius:8px;text-align:center;font-weight:600;font-size:13px;background:rgba(255,255,255,.06)}
 #fxp-hud .xp.go{background:rgba(40,160,90,.25);color:#8dffb6;border:1px solid rgba(80,220,130,.45)}
+#fxp-hud .peace{all:unset;box-sizing:border-box;display:block;width:100%;margin-top:6px;padding:6px 8px;border-radius:8px;text-align:center;cursor:pointer;font:600 13px Lexend,sans-serif;color:#fff;background:linear-gradient(180deg,#4f8fd9,#2a5fa8);border:1px solid #8fbaf0}#fxp-hud .peace:hover{filter:brightness(1.15)}
 #fxp-hud .xp.wait{color:#ffd35c}#fxp-hud .xp.info{color:#c9b3b8}#fxp-hud .xp.warn{color:#ff8a80}
 #fxp-hud .go{color:#7dff9a}#fxp-hud .wait{color:#ffd35c}#fxp-hud .warn,#fxp-hud .high{color:#ff7a6e}#fxp-hud .info{color:#aac4ff}
 #fxp-hud ul{margin:4px 0 0;padding-left:15px}#fxp-hud li{margin:2px 0}
@@ -57,6 +58,7 @@ hud.innerHTML = `
  <div class="row"><span class="lab">Income</span><b id="fxp-income"></b></div>
  <div class="row"><span class="lab">Players</span><b id="fxp-players"></b></div>
  <div class="xp" id="fxp-expand"></div>
+ <button class="peace" id="fxp-peace" style="display:none">🕊️ Peace</button>
  <ul id="fxp-recs" style="display:none"></ul>
  <button id="fxp-dash" style="display:none"></button><button id="fxp-gear" style="display:none"></button><div class="prefs" id="fxp-prefs"></div>`;
 document.body.appendChild(hud);
@@ -123,6 +125,7 @@ export async function openDashboard() {
     try { dash?.focus(); } catch { }
 }
 $("fxp-dash").onclick = openDashboard;
+$("fxp-peace").onclick = e => { e.stopPropagation(); window.__fxPeace?.act?.(); };
 
 const channel = new BroadcastChannel("fxplus");
 function onDashMessage(m) {
@@ -198,6 +201,10 @@ function updateHud() {
     $("fxp-income").textContent = "+" + C.fmt(gain);
     $("fxp-players").textContent = String(C.alivePlayers().length);
     const ex = G.expand, el = $("fxp-expand"), key = (prefs.expandKey || "").toUpperCase();
+    const peace = window.__fxPeace?.state?.() || 0, pb = $("fxp-peace");
+    pb.style.display = peace ? "block" : "none";
+    el.style.display = peace ? "none" : "block";
+    if (peace) pb.textContent = peace === 2 ? "🕊️ Vote peace" : "🕊️ Peace";
     if (el.dataset.flash) { /* keep the hotkey feedback visible */ }
     else if (!ex) { el.className = "xp info"; el.textContent = "No empty land"; }
     else if (ex.now) { el.className = "xp go"; el.textContent = key ? `${key} to expand now` : "Expand now"; }

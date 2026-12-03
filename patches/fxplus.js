@@ -112,6 +112,15 @@ export default (/** @type {ModUtils} */ modUtils) => {
             /(this\.\w+=function\(\)\{)(for\(var (\w+),(\w+)=(\w+)\(\),(\w+)=(\w+)\.length-1;0<=\6;\6--\)\3=\4-\(\6\+1\)\*(\w+),50===\7\[\6\]\.id\?)/g,
             "$1window.__fxMsgList=$7;if(window.__fxHideMsgs)return;$2"));
 
+        // Peace vote: 1 = you can call one, 2 = a vote is open and you can vote yes
+        tryHook("peace", () => {
+            const m = modUtils.matchOne(/this\.(\w+)=function\(\)\{if\(!\((\w+)\.(\w+)\|\|\2\.(\w+)\|\|(\w+)\.(\w+)\)&&(\w+)\.(\w+)\.(\w+)\(\2\.(\w+)\)&&\7\.\8\.(\w+)\(1\)\)return (\w+)\.(\w+)\?\12\.(\w+)\(\2\.\10\)\?void (\w+)\.(\w+)\.(\w+)\(1\):void 0:void\(\12\.(\w+)\(\2\.\10\)&&\15\.\16\.(\w+)\(\)\)\}/g);
+            const [, , g, r1, r2, n, nw, h, h7, hy, me, hx, ax, ib, ic, bB, iD, ie, ig, ia] = m;
+            const ok = `!(${g}.${r1}||${g}.${r2}||${n}.${nw})&&${h}.${h7}.${hy}(${g}.${me})&&${h}.${h7}.${hx}(1)`;
+            modUtils.replace(/^/, `window.__fxPeace={state:function(){if(!(${ok}))return 0;return ${ax}.${ib}?(${ax}.${ic}(${g}.${me})?2:0):(${ax}.${ig}(${g}.${me})?1:0)},`
+                + `act:function(){if(!(${ok}))return!1;if(${ax}.${ib}){if(${ax}.${ic}(${g}.${me})){${bB}.${iD}.${ie}(1);return!0}return!1}if(${ax}.${ig}(${g}.${me})){${bB}.${iD}.${ia}();return!0}return!1}};`);
+        });
+
         modUtils.replace(/^/, `window.__fxHooks=${JSON.stringify(hooks)};`);
         console.log("FX Plus hooks: " + hooks.join(", "));
     });
