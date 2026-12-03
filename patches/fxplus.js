@@ -101,6 +101,11 @@ export default (/** @type {ModUtils} */ modUtils) => {
             modUtils.script = modUtils.script.slice(0, m.index) + rep + modUtils.script.slice(m.index + m[0].length);
         });
 
+        // In-game messages (bottom right): Crimson shows them in its own box under the panel
+        tryHook("messages", () => modUtils.replaceOne(
+            /(this\.\w+=function\(\)\{)(for\(var (\w+),(\w+)=(\w+)\(\),(\w+)=(\w+)\.length-1;0<=\6;\6--\)\3=\4-\(\6\+1\)\*(\w+),50===\7\[\6\]\.id\?)/g,
+            "$1window.__fxMsgList=$7;if(window.__fxHideMsgs)return;$2"));
+
         modUtils.replace(/^/, `window.__fxHooks=${JSON.stringify(hooks)};`);
         console.log("FX Plus hooks: " + hooks.join(", "));
     });

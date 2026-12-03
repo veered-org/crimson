@@ -47,6 +47,8 @@ function applyPatches(/** @type {ModUtils} */ { replace, replaceOne, replaceRawC
     replaceOne(/(\(4,"crown",4,")[^"]+"\),/g, "$1" + assets.crownIcon + "\"),");
     replaceOne(/(\(6,"territorial\.io",6,")[^"]+"\),/g, "$1" + assets.fxClientLogo + "\"),");
     replaceOne(/(\(22,"logo",8,")[^"]+"\)/g, "$1" + assets.smallLogo + "\")");
+    replaceOne(/(\(1,"victory",6,")[^"]+"\)/g, "$1" + assets.victoryImg + "\")");
+    replaceOne(/(\(2,"defeat",6,")[^"]+"\)/g, "$1" + assets.defeatImg + "\")");
 
     // Add update information
     replaceRawCode(`new k("🚀 New Game Update","The game was updated! Please reload the game. An internet connection is required.",!0,[`,

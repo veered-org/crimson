@@ -176,7 +176,7 @@ function updateHud() {
     const G = tracker.current();
     const show = prefs.enabled && prefs.hud && G && C.inGame() && !C.isSpawnPhase() && C.alive(C.me());
     hud.style.display = show ? "block" : "none";
-    window.__fxHideStats = !!show;
+    window.__fxHideStats = prefs.enabled && C.state() !== 0;
     if (!show || !G.timer) return;
     const t = G.timer;
     $("fxp-rate").textContent = (t.rate / 100).toFixed(2) + "%";

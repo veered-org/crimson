@@ -5,6 +5,7 @@ import "./controls.js";
 import "./hotkeys.js";
 import "./emojibar.js";
 import "./topbar.js";
+import "./msgbox.js";
 import "./settingsUI.js";
 import tracker from "./tracker.js";
 import scouting from "./scouting.js";
