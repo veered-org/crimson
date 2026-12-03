@@ -1,0 +1,391 @@
+// FX Plus map overlay: border pressure, empty land, spawn rating, scouting badges.
+import * as C from "./core.js";
+import tracker from "./tracker.js";
+import scouting from "./scouting.js";
+import { prefs } from "./prefs.js";
+
+const base = document.getElementById("canvasA");
+const cv = document.createElement("canvas");
+cv.id = "fxp-overlay";
+cv.style.cssText = "position:fixed;left:0;top:0;pointer-events:none;z-index:1;";
+base.insertAdjacentElement("afterend", cv);
+const ctx = cv.getContext("2d");
+
+let borderLayer = null;   // { pts: { red: Int32Array, ... } } in map coords
+let emptyLayer = null;    // offscreen canvas of grid tint
+let spawnLayer = null;    // { img, k, top: [{x,y,score}] }
+let badges = [];
+let target = null;     // { p, pts: Int32Array, cx, cy, w, name }          // [{x, y, text, danger}]
+
+const COLORS = {
+    safe: "rgba(60,220,90,0.85)", even: "rgba(255,210,40,0.9)", danger: "rgba(255,60,50,0.95)",
+    ally: "rgba(80,160,255,0.6)", empty: "rgba(180,255,255,0.7)"
+};
+
+function buildBorderLayer() {
+    const G = tracker.current(), me = C.me(), d = C.pixels(), v = C.view();
+    if (!G || !d || !v || !C.alive(me)) return null;
+    const b = C.borders(me), W = v.w, off = [-4 * W, 4, 4 * W, -4];
+    const myDen = C.density(me) || 0.1;
+    const buckets = { safe: [], even: [], danger: [], ally: [], empty: [] };
+    const denCache = new Map();
+    const step = Math.max(1, Math.floor(b.length / 30000));
+    for (let i = 0; i < b.length; i += step) {
+        const fP = b[i];
+        let kind = null;
+        for (let k = 0; k < 4 && !kind; k++) {
+            const q = fP + off[k];
+            if (C.isNeutral(d, q)) kind = "empty";
+            else if (C.isOwned(d, q)) {
+                const o = C.ownerOf(d, q);
+                if (o === me) continue;
+                if (C.allied(o, me)) { kind = "ally"; break; }
+                let r = denCache.get(o);
+                if (r === undefined) { r = C.density(o) / myDen; denCache.set(o, r); }
+                kind = r < 0.7 ? "safe" : r < 1.3 ? "even" : "danger";
+            }
+        }
+        if (kind) buckets[kind].push(fP >> 2);
+    }
+    for (const k in buckets) buckets[k] = Int32Array.from(buckets[k]);
+    return { pts: buckets, w: W };
+}
+
+function buildEmptyLayer() {
+    const el = tracker.current()?.emptyLand;
+    if (!el) return null;
+    const { gw, gh, cell, comps, k, mine } = el;
+    // distance (in grid cells) from my land through empty land: highlight the band you can take next
+    const dist = new Int16Array(gw * gh).fill(-1), q = new Int32Array(gw * gh);
+    let qh = 0, qt = 0;
+    for (let i = 0; i < mine.length; i++) if (mine[i]) { dist[i] = 0; q[qt++] = i; }
+    const R = Math.max(6, Math.round(Math.min(gw, gh) / 12));
+    while (qh < qt) {
+        const c = q[qh++], cx = c % gw, d = dist[c];
+        if (d >= R) continue;
+        for (const n of [cx > 0 ? c - 1 : -1, cx < gw - 1 ? c + 1 : -1, c - gw, c + gw]) {
+            if (n < 0 || n >= cell.length || dist[n] !== -1 || cell[n] <= 0) continue;
+            dist[n] = d + 1; q[qt++] = n;
+        }
+    }
+    const off = document.createElement("canvas");
+    off.width = gw; off.height = gh;
+    const o = off.getContext("2d"), img = o.createImageData(gw, gh), px = img.data;
+    const big = new Set(comps.filter(c => c.px > 0.12 * gw * gh * k * k).map(c => c.id));
+    for (let i = 0; i < cell.length; i++) {
+        const id = cell[i];
+        if (id <= 0 || big.has(id)) continue;
+        px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = 255; px[i * 4 + 3] = dist[i] > 0 ? Math.round(255 * (1 - 0.6 * dist[i] / R)) : 40;
+    }
+    o.putImageData(img, 0, 0);
+    return { img: off, k, comps };
+}
+
+// spawn rating: lots of empty land nearby, few players nearby
+function buildSpawnLayer() {
+    const d = C.pixels(), v = C.view();
+    if (!d || !v) return null;
+    const W = v.w, H = v.h, k = Math.max(1, Math.ceil(Math.sqrt(W * H / 60000)));
+    const gw = Math.ceil(W / k), gh = Math.ceil(H / k);
+    const neu = new Float64Array((gw + 1) * (gh + 1)), own = new Float64Array((gw + 1) * (gh + 1)), ally = new Float64Array((gw + 1) * (gh + 1));
+    const me = C.me(), team = C.isTeamGame();
+    const isNeu = new Uint8Array(gw * gh);
+    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
+        const fP = (Math.min(H - 1, y * k) * W + Math.min(W - 1, x * k)) * 4;
+        const n = C.isNeutral(d, fP) ? 1 : 0;
+        let o = 0, a = 0;
+        if (C.isOwned(d, fP)) { const w = C.ownerOf(d, fP); if (w !== me) { if (team && C.allied(w, me)) a = 1; else o = 1; } }
+        isNeu[y * gw + x] = n;
+        const i = (y + 1) * (gw + 1) + x + 1;
+        neu[i] = n + neu[i - 1] + neu[i - gw - 1] - neu[i - gw - 2];
+        own[i] = o + own[i - 1] + own[i - gw - 1] - own[i - gw - 2];
+        ally[i] = a + ally[i - 1] + ally[i - gw - 1] - ally[i - gw - 2];
+    }
+    const box = (S, x0, y0, x1, y1) => {
+        x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(gw, x1); y1 = Math.min(gh, y1);
+        return S[y1 * (gw + 1) + x1] - S[y0 * (gw + 1) + x1] - S[y1 * (gw + 1) + x0] + S[y0 * (gw + 1) + x0];
+    };
+    const R = Math.max(3, Math.round(Math.min(gw, gh) / 14)), R2 = 2 * R;
+    const score = new Float32Array(gw * gh);
+    let max = 0;
+    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
+        if (!isNeu[y * gw + x]) continue;
+        const room = box(neu, x - R, y - R, x + R + 1, y + R + 1) / ((2 * R + 1) ** 2);
+        const crowd = box(own, x - R2, y - R2, x + R2 + 1, y + R2 + 1) / ((2 * R2 + 1) ** 2);
+        // enemies nearby cost a lot; teammates within reach help (safe border, donations),
+        // but one sitting right on top of you splits the same empty land
+        let s = room - 6 * crowd;
+        if (team) {
+            const near = box(ally, x - R2, y - R2, x + R2 + 1, y + R2 + 1) / ((2 * R2 + 1) ** 2);
+            const r2 = Math.max(1, R >> 1);
+            const close = box(ally, x - r2, y - r2, x + r2 + 1, y + r2 + 1) / ((2 * r2 + 1) ** 2);
+            s += 1.5 * Math.min(near, 0.15) - 3 * close;
+        }
+        s = Math.max(0, s);
+        score[y * gw + x] = s;
+        if (s > max) max = s;
+    }
+    const off = document.createElement("canvas");
+    off.width = gw; off.height = gh;
+    const o = off.getContext("2d"), img = o.createImageData(gw, gh), px = img.data;
+    for (let i = 0; i < score.length; i++) {
+        if (!isNeu[i]) continue;
+        const s = max ? score[i] / max : 0;
+        px[i * 4] = 40; px[i * 4 + 1] = 230; px[i * 4 + 2] = 120; px[i * 4 + 3] = Math.round(150 * s * s * s);
+    }
+    o.putImageData(img, 0, 0);
+    // re-rank the best candidates by empty land you can actually walk to (water and enemies block the flood)
+    const cand = [...score.keys()].filter(i => score[i] > 0).sort((a, b) => score[b] - score[a]).slice(0, 60);
+    const seen = new Int32Array(gw * gh), q = new Int32Array(gw * gh);
+    let stamp = 0;
+    const reach = start => {
+        stamp++;
+        let h = 0, t = 0, n = 0;
+        q[t++] = start; seen[start] = stamp;
+        const sx = start % gw, sy = (start - sx) / gw, lim = R * R * 1.6;
+        while (h < t) {
+            const c = q[h++]; n++;
+            const cx = c % gw, cy = (c - cx) / gw;
+            for (const nb of [cx > 0 ? c - 1 : -1, cx < gw - 1 ? c + 1 : -1, c - gw, c + gw]) {
+                if (nb < 0 || nb >= isNeu.length || seen[nb] === stamp || !isNeu[nb]) continue;
+                const nx = nb % gw, ny = (nb - nx) / gw;
+                if ((nx - sx) ** 2 + (ny - sy) ** 2 > lim) continue;
+                seen[nb] = stamp; q[t++] = nb;
+            }
+        }
+        return n / (Math.PI * lim);
+    };
+    for (const i of cand) score[i] = score[i] * 0.4 + reach(i) * 0.6 * (score[i] > 0 ? 1 : 0);
+    // top 3 separated spots
+    const top = [];
+    const idx = cand.slice().sort((a, b) => score[b] - score[a]);
+    max = Math.max(max, ...idx.map(i => score[i]));
+    for (const i of idx) {
+        const x = i % gw, y = (i - x) / gw;
+        if (top.every(t => (t.gx - x) ** 2 + (t.gy - y) ** 2 > (R2 * R2))) top.push({ gx: x, gy: y, x: x * k + k / 2, y: y * k + k / 2, score: max ? score[i] / max : 0 });
+        if (top.length === 3) break;
+    }
+    return { img: off, k, top };
+}
+
+function buildBadges() {
+    const d = C.pixels(), v = C.view(), G = tracker.current();
+    if (!d || !v || !G) return [];
+    const out = [];
+    const players = C.alivePlayers().filter(p => p !== C.me() && !C.isBot(p) && scouting.get(C.nameOf(p)));
+    if (!players.length) return out;
+    const want = new Set(players);
+    const W = v.w, H = v.h, k = Math.max(1, Math.ceil(Math.sqrt(W * H / 120000)));
+    const sx = new Map(), sy = new Map(), sn = new Map();
+    for (let y = 0; y < H; y += k) for (let x = 0; x < W; x += k) {
+        const fP = (y * W + x) * 4;
+        if (!C.isOwned(d, fP)) continue;
+        const o = C.ownerOf(d, fP);
+        if (!want.has(o)) continue;
+        sx.set(o, (sx.get(o) || 0) + x); sy.set(o, (sy.get(o) || 0) + y); sn.set(o, (sn.get(o) || 0) + 1);
+    }
+    for (const p of players) {
+        const n = sn.get(p);
+        if (!n) continue;
+        const b = scouting.badge(C.nameOf(p));
+        if (b && b.text) out.push({ x: sx.get(p) / n, y: sy.get(p) / n, text: b.text, danger: b.danger, tag: b.tag });
+    }
+    return out;
+}
+
+/* ---------- drawing helpers ---------- */
+const tmp = document.createElement("canvas"), tctx = tmp.getContext("2d");
+let stripe = null;
+function stripePattern() {
+    if (stripe) return stripe;
+    const c = document.createElement("canvas"), n = Math.round(10 * (window.devicePixelRatio || 1));
+    c.width = c.height = n;
+    const x = c.getContext("2d");
+    x.strokeStyle = "rgba(150,255,210,1)"; x.lineWidth = n * 0.28;
+    x.beginPath(); x.moveTo(-n, n); x.lineTo(n, -n); x.moveTo(0, 2 * n); x.lineTo(2 * n, 0); x.moveTo(-n, 2 * n); x.lineTo(2 * n, -n); x.stroke();
+    return stripe = tctx.createPattern(c, "repeat");
+}
+function drawStriped(img, dx, dy, dw, dh, alpha) {
+    if (tmp.width !== cv.width || tmp.height !== cv.height) { tmp.width = cv.width; tmp.height = cv.height; stripe = null; }
+    tctx.globalCompositeOperation = "source-over";
+    tctx.clearRect(0, 0, tmp.width, tmp.height);
+    tctx.imageSmoothingEnabled = true;
+    tctx.drawImage(img, dx, dy, dw, dh);
+    tctx.globalCompositeOperation = "source-in";
+    tctx.fillStyle = stripePattern();
+    tctx.fillRect(0, 0, tmp.width, tmp.height);
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(tmp, 0, 0);
+    ctx.globalAlpha = 1;
+}
+let vignette = null;
+function drawVignette() {
+    if (!vignette || vignette.w !== cv.width || vignette.h !== cv.height) {
+        const g = ctx.createRadialGradient(cv.width / 2, cv.height / 2, Math.min(cv.width, cv.height) * 0.45, cv.width / 2, cv.height / 2, Math.hypot(cv.width, cv.height) / 2);
+        g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,0.32)");
+        vignette = { g, w: cv.width, h: cv.height };
+    }
+    ctx.fillStyle = vignette.g;
+    ctx.fillRect(0, 0, cv.width, cv.height);
+}
+function pill(x, y, w, h, fill) {
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(x, y, w, h, h / 2) : ctx.rect(x, y, w, h);
+    ctx.fillStyle = fill; ctx.fill();
+}
+
+/* ---------- refresh + render ---------- */
+
+let lastBorder = 0, lastEmptyStamp = 0, lastSpawn = 0, lastBadges = 0;
+function refresh() {
+    const now = performance.now();
+    if (!C.inGame()) { borderLayer = emptyLayer = spawnLayer = null; badges = []; return; }
+    if (C.isSpawnPhase()) {
+        if (prefs.spawnRating && now - lastSpawn > 1500) { lastSpawn = now; spawnLayer = buildSpawnLayer(); }
+        borderLayer = emptyLayer = null;
+    } else {
+        spawnLayer = null;
+        if (prefs.borderPressure && now - lastBorder > 500) { lastBorder = now; borderLayer = buildBorderLayer(); }
+        const el = tracker.current()?.emptyLand;
+        if (prefs.emptyLand && el && el.at !== lastEmptyStamp) { lastEmptyStamp = el.at; emptyLayer = buildEmptyLayer(); }
+    }
+    const bt = tracker.current()?.bestTarget;
+    if (bt != null && C.alive(bt) && !C.isSpawnPhase()) {
+        if (!target || target.p !== bt || now - target.at > 600) {
+            const b = C.borders(bt), v = C.view();
+            if (v && b.length) {
+                const step = Math.max(1, Math.floor(b.length / 6000));
+                const pts = [];
+                let sx = 0, sy = 0;
+                for (let i = 0; i < b.length; i += step) { const q = b[i] >> 2; pts.push(q); sx += q % v.w; sy += (q / v.w) | 0; }
+                target = { p: bt, pts: Int32Array.from(pts), cx: sx / pts.length, cy: sy / pts.length, w: v.w, name: C.nameOf(bt), at: now };
+            }
+        }
+    } else target = null;
+    if (prefs.badges && now - lastBadges > 2000) { lastBadges = now; badges = buildBadges(); }
+    if (!prefs.borderPressure) borderLayer = null;
+    if (!prefs.emptyLand) emptyLayer = null;
+    if (!prefs.badges) badges = [];
+}
+setInterval(() => { try { refresh(); } catch (e) { console.error("[fxplus overlay]", e); } }, 250);
+
+const tag = document.createElement("button");
+tag.id = "pc-bt-tag";
+tag.title = "Attack";
+tag.onclick = e => { e.stopPropagation(); window.__crimsonAttackBest?.(); };
+document.head.appendChild(Object.assign(document.createElement("style"), { textContent: `
+#pc-bt-tag { position: fixed; z-index: 3; display: none; transform: translate(-50%, -50%); cursor: pointer; white-space: nowrap;
+  font: 600 12px Lexend, "Trebuchet MS", sans-serif; color: #fff; padding: 4px 11px; border-radius: 999px;
+  background: rgba(150,12,36,.9); border: 1px solid #ffd640; box-shadow: 0 3px 12px rgba(0,0,0,.5); }
+#pc-bt-tag:hover { background: #c4122e; transform: translate(-50%, -50%) scale(1.06); }` }));
+let tagShown = false;
+
+function render() {
+    requestAnimationFrame(render);
+    if (!tag.isConnected) document.body.appendChild(tag);
+    if (!tagShown) tag.style.display = "none";
+    tagShown = false;
+    if (cv.width !== base.width || cv.height !== base.height) { cv.width = base.width; cv.height = base.height; }
+    const r = base.getBoundingClientRect();
+    cv.style.left = r.left + "px"; cv.style.top = r.top + "px";
+    cv.style.width = r.width + "px"; cv.style.height = r.height + "px";
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    if (!C.inGame() || !prefs.enabled) return;
+    const v = C.view();
+    if (!v) return;
+    if (prefs.vignette) drawVignette();
+    const s = v.s, ox = v.ox, oy = v.oy;
+    const X = mx => mx * s - ox, Y = my => my * s - oy;
+
+    if (emptyLayer) {
+        drawStriped(emptyLayer.img, X(0), Y(0), emptyLayer.img.width * emptyLayer.k * s, emptyLayer.img.height * emptyLayer.k * s, 0.45);
+        ctx.font = `bold ${Math.max(11, Math.round(13 * (window.devicePixelRatio || 1)))}px Lexend, Trebuchet MS`;
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        for (const c of emptyLayer.comps.slice(0, 12)) {
+            if ((c.px < 400 && !c.touchesMe) || c.px > 0.12 * emptyLayer.img.width * emptyLayer.img.height * emptyLayer.k * emptyLayer.k) continue;
+            const x = X(c.x), y = Y(c.y);
+            if (x < 0 || y < 0 || x > cv.width || y > cv.height) continue;
+            const label = C.fmt(c.px) + " px empty";
+            const w = ctx.measureText(label).width + 16, h = parseInt(ctx.font.match(/(\d+)px/)[1]) + 8;
+            pill(x - w / 2, y - h / 2, w, h, c.touchesMe ? "rgba(10,70,45,0.85)" : "rgba(20,30,50,0.7)");
+            ctx.fillStyle = c.touchesMe ? "#9dffc4" : "#d8e4ff";
+            ctx.fillText(label, x, y + 1);
+        }
+    }
+
+    if (borderLayer) {
+        const W = borderLayer.w;
+        const core = Math.max(1.5, s), glow = core + Math.max(3, s * 0.8);
+        for (const pass of [0, 1]) {
+            const size = pass ? core : glow;
+            ctx.globalAlpha = pass ? (s > 4 ? 0.55 : 0.95) : 0.22;
+            for (const [kind, pts] of Object.entries(borderLayer.pts)) {
+                if (!pts.length || kind === "empty") continue;
+                ctx.fillStyle = COLORS[kind];
+                ctx.beginPath();
+                for (let i = 0; i < pts.length; i++) {
+                    const p = pts[i], x = X(p % W) + s / 2 - size / 2, y = Y((p / W) | 0) + s / 2 - size / 2;
+                    if (x < -size || y < -size || x > cv.width || y > cv.height) continue;
+                    ctx.rect(x, y, size, size);
+                }
+                ctx.fill();
+            }
+        }
+        ctx.globalAlpha = 1;
+    }
+
+    if (target && prefs.bestTarget !== false) {
+        const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 2 * Math.PI / 1800);   // slow blink
+        const size = Math.max(3, s * 1.15);
+        ctx.fillStyle = `rgba(255, 214, 64, ${0.08 + 0.85 * pulse})`;
+        ctx.beginPath();
+        for (let i = 0; i < target.pts.length; i++) {
+            const q = target.pts[i], x = X(q % target.w) + s / 2 - size / 2, y = Y((q / target.w) | 0) + s / 2 - size / 2;
+            if (x < -size || y < -size || x > cv.width || y > cv.height) continue;
+            ctx.rect(x, y, size, size);
+        }
+        ctx.fill();
+        const k = cv.clientWidth ? cv.width / cv.clientWidth : 1;
+        const x = X(target.cx) / k, y = Y(target.cy) / k - 30;
+        const G = tracker.current();
+        const txt = "🎯 Best target" + (G?.bestTargetPct ? " · " + G.bestTargetPct + "%" : "");
+        if (tag.textContent !== txt) tag.textContent = txt;
+        tag.style.display = x > 0 && y > 0 && x < innerWidth && y < innerHeight ? "block" : "none";
+        tag.style.left = x + "px"; tag.style.top = y + "px";
+        tagShown = true;
+    }
+
+    if (spawnLayer) {
+        ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(spawnLayer.img, X(0), Y(0), spawnLayer.img.width * spawnLayer.k * s, spawnLayer.img.height * spawnLayer.k * s);
+        const r = Math.max(10, 14 * (window.devicePixelRatio || 1));
+        ctx.font = `bold ${Math.round(r)}px Lexend, Trebuchet MS`;
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        spawnLayer.top.forEach((t, i) => {
+            const x = X(t.x), y = Y(t.y);
+            ctx.beginPath(); ctx.arc(x, y, r * 2.2, 0, 7);
+            ctx.fillStyle = "rgba(60,255,150,0.18)"; ctx.fill();
+            ctx.beginPath(); ctx.arc(x, y, r * 1.25, 0, 7);
+            ctx.fillStyle = "rgba(8,20,16,0.85)"; ctx.fill();
+            ctx.lineWidth = Math.max(2, r * 0.18); ctx.strokeStyle = i === 0 ? "#5dffa0" : "rgba(150,255,200,0.8)"; ctx.stroke();
+            ctx.fillStyle = "#fff"; ctx.fillText(String(i + 1), x, y + 1);
+        });
+    }
+
+    if (badges.length) {
+        const fs = Math.max(11, Math.round(12 * (window.devicePixelRatio || 1)));
+        ctx.font = `bold ${fs}px Lexend, Trebuchet MS`;
+        ctx.textAlign = "center"; ctx.textBaseline = "top";
+        for (const b of badges) {
+            const x = X(b.x), y = Y(b.y) + fs * 1.6;
+            if (x < 0 || y < 0 || x > cv.width || y > cv.height) continue;
+            const w = ctx.measureText(b.text).width + 16;
+            pill(x - w / 2, y - 3, w, fs + 7, b.tag === "bad" ? "rgba(70,70,70,0.85)" : b.danger ? "rgba(140,22,22,0.88)" : "rgba(18,36,80,0.85)");
+            ctx.fillStyle = "#fff";
+            ctx.fillText(b.text, x, y);
+        }
+    }
+}
+requestAnimationFrame(render);
+
+export default { refresh };

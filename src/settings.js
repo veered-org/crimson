@@ -610,10 +610,9 @@ const settingsManager = new (function () {
     SectionHeader("About"),
     function Footer(container) {
       const versionInfo = document.createElement("p");
-      versionInfo.innerText = `FX Client v${version}`;
+      versionInfo.innerText = `Crimson Client · based on FX Client v${version}`;
       const links = document.createElement("p");
-      links.innerHTML = `<a href="https://discord.gg/dyxcwdNKwK" target="_blank">Discord server</a> |
-        <a href="https://github.com/fxclient/FXclient#readme">Github repository</a>`;
+      links.innerHTML = `<a href="https://github.com/fxclient/FXclient#readme" target="_blank">FX Client on GitHub</a> (MIT)`;
       const changelogButton = document.createElement("button");
       changelogButton.innerText = "Changelog";
       changelogButton.addEventListener("click", displayChangelog);

@@ -1,0 +1,224 @@
+// FX Plus HUD: compact in-game panel, alert toasts, end-of-game report, dashboard link.
+import * as C from "./core.js";
+import tracker from "./tracker.js";
+import scouting from "./scouting.js";
+import { prefs, setPref, prefLabels } from "./prefs.js";
+import { escapeHtml as esc } from "../utils.js";
+
+const css = `
+#fxp-hud{position:fixed;right:10px;top:10px;width:220px;z-index:20;font:12px Lexend,"Trebuchet MS",sans-serif;color:#eef;
+ background:rgba(8,12,28,.74);border:1px solid rgba(255,255,255,.25);border-radius:8px;padding:8px 9px;display:none;user-select:none}
+#fxp-hud .row{display:flex;justify-content:space-between;align-items:center;gap:6px;margin:2px 0}
+#fxp-hud .bar{height:9px;background:rgba(255,255,255,.12);border-radius:5px;overflow:hidden;margin:3px 0 5px}
+#fxp-hud .bar>div{height:100%;background:linear-gradient(90deg,#8E0E24,#E0475F 70%,#ffd35c);transition:width .3s}
+#fxp-hud .big{font-weight:bold;font-size:13px}
+#fxp-hud{font-family:Lexend,"Trebuchet MS",sans-serif!important;background:linear-gradient(180deg,rgba(36,10,18,.88),rgba(18,6,11,.9))!important;border:1px solid rgba(179,18,46,.5)!important;border-radius:12px!important;padding:9px 11px!important;box-shadow:0 6px 20px rgba(0,0,0,.45)}
+#fxp-hud .lab{color:#c9b3b8;font-size:12px}#fxp-hud b{font-size:14px;color:#fff}
+#fxp-hud .sub{font-size:11.5px;color:#c9b3b8;margin-top:-2px}
+#fxp-hud b.tr{font-size:17px;font-variant-numeric:tabular-nums}#fxp-hud b.tr.cap{color:#ffd35c}
+#fxp-hud .ticks{display:grid;grid-template-columns:repeat(10,1fr);gap:2px;margin:3px 0 7px}
+#fxp-hud .ticks i{height:9px;border-radius:3px;background:rgba(255,255,255,.12)}
+#fxp-hud .ticks i.on{background:linear-gradient(90deg,#8E0E24,#E0475F)}#fxp-hud .ticks.pay i{background:#ffd35c}
+#fxp-hud #fxp-tfill{height:100%;background:linear-gradient(90deg,#8E0E24,#E0475F 70%,#ffd35c);transition:width .2s}
+#fxp-hud .xp{margin-top:6px;padding:5px 8px;border-radius:8px;text-align:center;font-weight:600;font-size:13px;background:rgba(255,255,255,.06)}
+#fxp-hud .xp.go{background:rgba(40,160,90,.25);color:#8dffb6;border:1px solid rgba(80,220,130,.45)}
+#fxp-hud .xp.wait{color:#ffd35c}#fxp-hud .xp.info{color:#c9b3b8}#fxp-hud .xp.warn{color:#ff8a80}
+#fxp-hud .go{color:#7dff9a}#fxp-hud .wait{color:#ffd35c}#fxp-hud .warn,#fxp-hud .high{color:#ff7a6e}#fxp-hud .info{color:#aac4ff}
+#fxp-hud ul{margin:4px 0 0;padding-left:15px}#fxp-hud li{margin:2px 0}
+#fxp-hud button{font:inherit;color:#eef;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);border-radius:5px;padding:2px 7px;cursor:pointer}
+#fxp-hud button:hover{background:rgba(255,255,255,.22)}
+#fxp-hud .prefs{display:none;margin-top:5px;border-top:1px solid rgba(255,255,255,.2);padding-top:5px}
+#fxp-hud .prefs label{display:block;cursor:pointer}
+#fxp-toasts{position:fixed;top:56px;left:50%;transform:translateX(-50%);z-index:21;display:flex;flex-direction:column;gap:5px;align-items:center;pointer-events:none}
+.fxp-toast{font:bold 14px Lexend,"Trebuchet MS",sans-serif;color:#fff;padding:6px 14px;border-radius:7px;background:rgba(10,15,35,.9);border:2px solid #ffd35c;
+ box-shadow:0 2px 10px rgba(0,0,0,.5);transition:opacity .5s}
+.fxp-toast.high{border-color:#ff4b3e;background:rgba(80,8,8,.92)}.fxp-toast.low{border-color:#8fb3ff}
+#fxp-report{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:30;width:min(560px,92vw);max-height:80vh;overflow:auto;
+ background:rgba(8,12,28,.96);color:#eef;border:1px solid rgba(255,255,255,.3);border-radius:10px;padding:14px 18px;font:13px Lexend,"Trebuchet MS",sans-serif;display:none}
+#fxp-report h2{margin:0 0 8px;font-size:18px}#fxp-report .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}
+#fxp-report .stat{background:rgba(255,255,255,.07);border-radius:6px;padding:6px}#fxp-report .stat b{display:block;font-size:16px}
+#fxp-report li{margin:4px 0}#fxp-report .go{color:#7dff9a}#fxp-report .warn,#fxp-report .mid{color:#ffd35c}#fxp-report .high{color:#ff7a6e}
+#fxp-report button{font:inherit;color:#eef;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.3);border-radius:6px;padding:4px 10px;cursor:pointer;margin-right:6px}
+`;
+const style = document.createElement("style");
+style.textContent = css;
+document.head.appendChild(style);
+
+const hud = document.createElement("div");
+hud.id = "fxp-hud";
+hud.innerHTML = `
+ <div class="row"><span class="lab">Troops</span><b id="fxp-troops" class="tr"></b></div>
+ <div class="bar"><div id="fxp-tfill" style="width:0"></div></div>
+ <div class="row"><span class="lab">Next payout</span><b id="fxp-tick"></b></div>
+ <div class="ticks" id="fxp-ticks">${"<i></i>".repeat(10)}</div>
+ <div class="row"><span class="lab">Interest</span><b id="fxp-rate"></b></div>
+ <div class="bar"><div id="fxp-fill" style="width:0"></div></div>
+ <div class="row sub"><span id="fxp-cap"></span></div>
+ <div class="row"><span class="lab">Income</span><b id="fxp-income"></b></div>
+ <div class="row"><span class="lab">Players</span><b id="fxp-players"></b></div>
+ <div class="xp" id="fxp-expand"></div>
+ <ul id="fxp-recs" style="display:none"></ul>
+ <button id="fxp-dash" style="display:none"></button><button id="fxp-gear" style="display:none"></button><div class="prefs" id="fxp-prefs"></div>`;
+document.body.appendChild(hud);
+const $ = id => hud.querySelector("#" + id) || report.querySelector("#" + id) || document.getElementById(id);
+
+const prefsBox = $("fxp-prefs");
+for (const [k, label] of Object.entries(prefLabels)) {
+    const l = document.createElement("label");
+    l.innerHTML = `<input type="checkbox" ${prefs[k] ? "checked" : ""}> ${label}`;
+    l.querySelector("input").addEventListener("change", e => setPref(k, e.target.checked));
+    prefsBox.appendChild(l);
+}
+$("fxp-gear").onclick = () => prefsBox.style.display = prefsBox.style.display === "block" ? "none" : "block";
+
+const toasts = document.createElement("div");
+toasts.id = "fxp-toasts";
+document.body.appendChild(toasts);
+
+const report = document.createElement("div");
+report.id = "fxp-report";
+document.body.appendChild(report);
+
+/* ---------- sound ---------- */
+let audio = null;
+function beep(level) {
+    if (!prefs.sounds) return;
+    try {
+        audio ??= new AudioContext();
+        const o = audio.createOscillator(), g = audio.createGain();
+        o.type = "triangle";
+        o.frequency.value = level === "high" ? 880 : 620;
+        g.gain.setValueAtTime(0.0001, audio.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.12, audio.currentTime + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + (level === "high" ? 0.45 : 0.25));
+        o.connect(g).connect(audio.destination);
+        o.start(); o.stop(audio.currentTime + 0.5);
+    } catch { }
+}
+
+function toast(a) {
+    const el = document.createElement("div");
+    el.className = "fxp-toast " + a.level;
+    el.textContent = (a.level === "high" ? "⚠ " : "") + a.text;
+    toasts.prepend(el);
+    while (toasts.children.length > 4) toasts.lastChild.remove();
+    setTimeout(() => { el.style.opacity = "0"; setTimeout(() => el.remove(), 600); }, a.level === "high" ? 6000 : 4000);
+    if (a.level !== "low") beep(a.level);
+}
+
+/* ---------- dashboard on the left monitor ---------- */
+let dash = null;
+export async function openDashboard() {
+    let feats = "width=1280,height=860";
+    try {
+        if ("getScreenDetails" in window) {
+            const sd = await window.getScreenDetails();
+            const left = sd.screens.reduce((a, b) => (b.left < a.left ? b : a));
+            if (sd.screens.length > 1 || left !== sd.currentScreen)
+                feats = `left=${left.availLeft},top=${left.availTop},width=${left.availWidth},height=${left.availHeight}`;
+        }
+    } catch (e) { console.warn("[fxplus] screen details unavailable", e); }
+    dash = window.open("dashboard.html", "fxplus-dashboard", feats + ",popup=yes");
+    try { dash?.focus(); } catch { }
+}
+$("fxp-dash").onclick = openDashboard;
+
+const channel = new BroadcastChannel("fxplus");
+channel.onmessage = e => {
+    const m = e.data || {};
+    if (m.type === "hello") pushSnapshot(true);
+    if (m.type === "notesChanged") scouting.reload?.();
+};
+
+function snapshot() {
+    const G = tracker.current(), me = C.me();
+    if (!G || !C.inGame()) return { live: false, t: Date.now() };
+    const bal = C.balances(), land = C.lands();
+    const alive = C.alivePlayers();
+    const lb = alive.slice().sort((a, b) => land[b] - land[a]);
+    const tail = G.samples.slice(-600);
+    const topNow = lb.filter(p => p !== me).slice(0, 5);
+    const nbIds = new Set(G.neighbors.filter(n => !n.ally).slice(0, 4).map(n => n.p));
+    const chartIds = [...new Set([...topNow, ...nbIds])].slice(0, 7);
+    return {
+        live: true, t: Date.now(), spawn: C.isSpawnPhase(), elapsed: tail.length ? tail[tail.length - 1].t : 0,
+        team: G.team, alive: alive.length, rank: lb.indexOf(me) + 1,
+        me: { name: G.names[me], bal: bal[me], land: land[me], den: C.density(me), ...(G.timer || {}) },
+        expand: G.expand, emptyTotal: G.emptyLand?.total ?? 0,
+        recs: G.recs, alerts: G.alerts.slice(0, 20), feed: G.feed.slice(0, 40),
+        neighbors: G.neighbors.slice(0, 14).map(({ hist, ...n }) => n),
+        leaderboard: lb.slice(0, 20).map(p => ({ p, name: G.names[p], land: land[p], bal: bal[p], me: p === me, ally: C.allied(p, me), bot: C.isBot(p), badge: C.isBot(p) ? null : scouting.badge(G.names[p]) })),
+        humans: alive.filter(p => !C.isBot(p) && p !== me).map(p => ({ name: G.names[p], land: land[p], badge: scouting.badge(G.names[p]) })),
+        series: {
+            t: tail.map(s => Math.round(s.t)),
+            lines: [me, ...chartIds].map(p => ({ name: G.names[p], me: p === me, ally: p !== me && C.allied(p, me), land: tail.map(s => s.land[p]), bal: tail.map(s => s.bal[p]) })),
+            rate: tail.map(s => s.rate / 100), soft: tail.map(s => s.soft),
+        },
+        coach: { idleCap: G.coach.idleCap, unusedLand: G.coach.unusedLand },
+    };
+}
+let lastPush = 0;
+function pushSnapshot(force) {
+    const now = Date.now();
+    if (!force && now - lastPush < 700) return;
+    lastPush = now;
+    try { channel.postMessage({ type: "snapshot", data: snapshot() }); } catch (e) { console.error(e); }
+}
+
+/* ---------- HUD refresh ---------- */
+// the game drops foreign nodes from <body> during start-up: re-attach ours when that happens
+function ensureAttached() {
+    if (!style.isConnected) document.head.appendChild(style);
+    for (const el of [hud, toasts, report]) if (!el.isConnected) document.body.appendChild(el);
+}
+function updateHud() {
+    ensureAttached();
+    const G = tracker.current();
+    const show = prefs.enabled && prefs.hud && G && C.inGame() && !C.isSpawnPhase() && C.alive(C.me());
+    hud.style.display = show ? "block" : "none";
+    window.__fxHideStats = !!show;
+    if (!show || !G.timer) return;
+    const t = G.timer;
+    $("fxp-rate").textContent = (t.rate / 100).toFixed(2) + "%";
+    $("fxp-fill").style.width = Math.min(100, t.fill * 100).toFixed(1) + "%";
+    $("fxp-cap").innerHTML = t.capped ? `<span class="warn">At cap</span>` : `Cap in ${isFinite(t.secondsToCap) ? C.fmtTime(t.secondsToCap) : "–"}`;
+    const gain = window.__fxInc?.().gain?.() ?? 0;
+    $("fxp-income").textContent = "+" + C.fmt(gain);
+    $("fxp-players").textContent = String(C.alivePlayers().length);
+    const ex = G.expand, el = $("fxp-expand"), key = (prefs.expandKey || "").toUpperCase();
+    if (el.dataset.flash) { /* keep the hotkey feedback visible */ }
+    else if (!ex) { el.className = "xp info"; el.textContent = "No empty land"; }
+    else if (ex.now) { el.className = "xp go"; el.textContent = key ? `${key} to expand now` : "Expand now"; }
+    else { el.className = "xp wait"; el.textContent = `Expand in ${isFinite(ex.wait) ? C.fmtTime(Math.min(ex.wait, 0.5 * ex.wait + 5)) : "a bit"}`; }
+}
+
+tracker.onUpdate(ev => {
+    if (ev.type === "alert" && prefs.alertsOnMap) toast(ev.alert);
+    if (ev.type === "tick") { updateHud(); pushSnapshot(false); }
+    if (ev.type === "start") report.style.display = "none";
+    if (ev.type === "report") { showReport(ev.report); channel.postMessage({ type: "report", data: ev.report }); updateHud(); pushSnapshot(true); }
+});
+setInterval(() => { if (!tracker.current()) { updateHud(); pushSnapshot(false); } }, 1500);
+
+/* ---------- end-of-game report ---------- */
+function showReport(r) {
+    if (r.replay || r.duration < 20) return;
+    report.innerHTML = `
+      <h2>${r.won ? "🏆 You won" : (r.reason === "left" ? "You left: place " : "Game over: place ") + r.place + " of " + r.players}</h2>
+      <div class="stats">
+        <div class="stat">Time<b>${C.fmtTime(r.duration)}</b></div>
+        <div class="stat">Peak land<b>${C.fmt(r.peakLand)} px</b></div>
+        <div class="stat">Peak share<b>${(r.peakShare * 100).toFixed(1)}%</b></div>
+        <div class="stat">Peak troops<b>${C.fmt(r.peakTroops)}</b></div>
+        <div class="stat">Kills<b>${r.kills.length}</b></div>
+        <div class="stat">${r.killedBy ? "Killed by" : "Attacks"}<b>${esc(r.killedBy ?? String(r.attacks))}</b></div>
+      </div>
+      <h3>Coach</h3>
+      <ul>${r.coach.map(n => `<li class="${n.level}">${esc(n.text)}</li>`).join("")}</ul>
+      <div style="margin-top:10px"><button id="fxp-rep-dash">Full report on dashboard</button><button id="fxp-rep-close">Close</button></div>`;
+    report.style.display = "block";
+    $("fxp-rep-close").onclick = () => report.style.display = "none";
+    $("fxp-rep-dash").onclick = () => { report.style.display = "none"; openDashboard(); };
+}
+
+export default { openDashboard };

@@ -1,0 +1,107 @@
+import ModUtils from "../modUtils.js";
+
+// FX Plus: expose the live game internals the analysis features need.
+// Every hook is optional: if the game changes and a pattern no longer matches,
+// the build still succeeds and only the affected feature turns itself off.
+export default (/** @type {ModUtils} */ modUtils) => {
+    modUtils.waitForMinification(() => {
+        const hooks = [];
+        const tryHook = (name, fn) => {
+            try { fn(); hooks.push(name); }
+            catch (e) { console.warn("[fxplus] hook '" + name + "' unavailable: " + String(e.message).split("\n")[0]); }
+        };
+
+        // Map view transform + map size: screen = mapX * scale - offX
+        tryHook("view", () => modUtils.replaceOne(
+            /(this\.(\w+)=function\((\w+)\)\{return Math\.floor\(\(\3\+(\w+)\)\/(\w+)\)\},this\.(\w+)=function\((\w+)\)\{return Math\.floor\(\(\7\+(\w+)\)\/\5\)\},this\.\w+=function\((\w+),(\w+)\)\{return 1<=\9&&1<=\10&&\9<(\w+)\.(\w+)-1&&\10<\11\.(\w+)-1\})/g,
+            "window.__fxView=function(){return{ox:$4,oy:$8,s:$5,w:$11.$12,h:$11.$13}},$1"));
+
+        // Raw map pixel data (RGBA bytes encoding owner / terrain)
+        tryHook("pixels", () => modUtils.replaceOne(
+            /,(this\.(\w+)=function\((\w+)\)\{return 208<=(\w+)\[\3\+3\]\},)/g,
+            ",window.__fxPx=function(){return $4},$1"));
+
+        // Income module: interest rate, soft cap (interest starts falling), hard cap
+        tryHook("income", () => {
+            const rate = modUtils.matchOne(/\((\w+)=(\w+)\.(\w+)\((\w+)\.(\w+)\)\)!==(\w+)\[5\]/g);
+            const soft = modUtils.matchOne(/this\.(\w+)=function\((\w+)\)\{var (\w+)=Math\.min\((\w+)\.(\w+)\.(\w+)\(\2\),1024\),\2=this\.(\w+)\(\2\)\*\(1024-\3\);return Math\.max\(/g);
+            const hard = modUtils.matchOne(/this\.(\w+)=function\((\w+)\)\{var (\w+)=Math\.min\(\w+\.\w+\.\w+\(\2\),1024\);return \w+\.\w+\(this\.\w+\(\2\)\*\(1024-\3\),1024\)\}/g);
+            const tick = modUtils.matchOne(/this\.\w+=function\(\)\{this\.(\w+)\.(\w+)\+\+\},this\.(\w+)=function\(\)\{return this\.\1\.\2\}/g);
+            const tickHolder = modUtils.matchOne(/\[7\]\+=(\w+)\.\w+,/g);
+            const gainM = modUtils.matchOne(/(\w+)\.(\w+)\+=(\w+),(\w+)\.(\w+)\[(\w+)\]\+=\3\}/g);
+            modUtils.replace(/^/, `window.__fxInc=function(){return{rate:function(p){return ${rate[2]}.${rate[3]}(p)},soft:function(p){return ${rate[2]}.${soft[1]}(p)},hard:function(p){return ${rate[2]}.${hard[1]}(p)},gain:function(){return ${gainM[1]}.${gainM[2]}},tick:function(){return ${tickHolder[1]}.${tick[3]}()}}};`);
+        });
+
+        // Attack events: (attacker, troops, target) for alerts, feed and scouting
+        tryHook("attacks", () => modUtils.replaceOne(
+            /(this\.(\w+)=function\((\w+),(\w+),(\w+)\)\{)((\w+)\.(\w+)\.(\w+)\[\3\]=\7\.\8\.\9\[\5\]=8,)/g,
+            "$1window.__fx&&__fx.plus&&__fx.plus.onAttack($3,$4,$5),$6"));
+
+        // Border pixel list per player (used for border pressure + empty-land search)
+        tryHook("borders", () => {
+            const found = [...modUtils.script.matchAll(/(\w+)\.(\w+)\[(\w+)\]\.push\(\1\.(\w+)\[\3\]\[(\w+)\]\);break/g)];
+            const names = new Set(found.map(m => m[1] + "." + m[4]));
+            if (names.size !== 1) throw new Error("border list pattern matched " + names.size + " candidates");
+            modUtils.replace(/^/, `window.__fxBorders=function(p){return ${[...names][0]}[p]};`);
+        });
+
+        // Graphics: route the terrain + territory draw through FX Plus (smooth edges, relief shading)
+        tryHook("gfx", () => modUtils.replaceOne(
+            /(\w+)\.imageSmoothingEnabled=(\w+)<3,\1\.drawImage\((\w+)\.(\w+),(\w+)\.(\w+)\(\),\5\.(\w+)\(\)\),(\w+)\.(\w+)\.(\w+)\(\),\1\.drawImage\((\w+),\5\.\6\(\),\5\.\7\(\)\)/g,
+            "window.__fxGfx?__fxGfx.drawTerrain($1,$3.$4,$5.$6(),$5.$7(),$2):($1.imageSmoothingEnabled=$2<3,$1.drawImage($3.$4,$5.$6(),$5.$7())),$8.$9.$10(),"
+            + "window.__fxGfx?__fxGfx.drawTerritory($1,$11,$3.$4,$5.$6(),$5.$7(),$2):$1.drawImage($11,$5.$6(),$5.$7())"));
+
+        // Main menu: hide the Google Play / App Store / Discord / Instagram link buttons
+        tryHook("noStoreLinks", () => modUtils.replaceOne(
+            /(this\.\w+=function\(\)\{return)(!\(7===\w+\.\w+\(\)&&\w+\.\w+\.\w+\(\)\))\}/g,
+            "$1 false&&$2}"));
+
+        // Main menu: drop the faint giant logo watermark painted on the background map
+        tryHook("noWatermark", () => modUtils.replaceOne(/(this\.\w+=function\(\)\{)(var \w+=Math\.floor\(\.3\*\w+\.\w+\),\w+=\w+\.\w+\("territorial\.io"\))/g, "$1return;$2"));
+
+        // Menu background map: draw the high-quality upscaled version
+        tryHook("hqBackground", () => modUtils.replaceOne(
+            /(\w+)\.drawImage\((\w+)\.(\w+),0,0\),\1\.setTransform\(1,0,0,1,0,0\),\1\.fillStyle=/g,
+            "window.__fxGfx?__fxGfx.drawBg($1,$2.$3):$1.drawImage($2.$3,0,0),$1.setTransform(1,0,0,1,0,0),$1.fillStyle="));
+
+        // Expand hotkey: the game's own "attack empty land" order (only when you border empty land)
+        tryHook("expand", () => {
+            const m = modUtils.matchOne(/if\((\w+)\.(\w+)\((\w+)\)\)(\w+)\.(\w+)\.(\w+)\((\w+)\.(\w+)\(\),(\w+)\.(\w+)\);else for\(var/g);
+            modUtils.replace(/^/, `window.__fxExpand=function(p){if(${m[1]}.${m[2]}(p)){${m[4]}.${m[5]}.${m[6]}(${m[7]}.${m[8]}(),${m[9]}.${m[10]});return!0}return!1};window.__fxAttack=function(t){${m[4]}.${m[5]}.${m[6]}(${m[7]}.${m[8]}(),t);return!0};`);
+        });
+
+        // Leaderboard: smaller (Crimson setting) and expose its size for the emoji bar below it
+        tryHook("leaderboard", () => {
+            modUtils.replaceOne(/(\w+)=Math\.floor\(\.97\*\1\),\((\w+)=document\.createElement\("canvas"\)\)\.width=\1,\2\.height=(\w+),/g,
+                "$1=Math.floor(.97*$1*(window.__fxLbScale||1)),$3=Math.floor($3*(window.__fxLbScale||1)),window.__fxLbW=$1,($2=document.createElement(\"canvas\")).width=$1,$2.height=$3,");
+        });
+
+        // Quick emojis: send one, and read the current 9
+        tryHook("emojis", () => {
+            const send = modUtils.matchOne(/(\w+)===(\w+)\.(\w+)\?(\w+)\.(\w+)\.(\w+)\((\w+)\):\4\.(\w+)\.(\w+)\(\7,\1\)/g);
+            modUtils.replace(/^/, `window.__fxSendEmoji=function(c){${send[4]}.${send[5]}.${send[6]}(c)};`);
+            const list = modUtils.matchOne(/for\((\w+)=0;\1<9;\1\+\+\)(\w+)\.push\((\w+)\[\1\]\.(\w+)\);else/g);
+            modUtils.replaceOne(/this\.show=function\((\w+),(\w+),(\w+)\)\{var (\w+);if\(/g,
+                `window.__fxQuickEmojis=function(){return ${list[3]}.map(function(x){return x.${list[4]}})},this.show=function($1,$2,$3){var $4;if(`);
+        });
+
+        // Top troop box and stats panel: Crimson draws its own versions
+        tryHook("hideBalance", () => modUtils.replaceOne(
+            /(this\.\w+=function\(\)\{)(0===(\w+)\.(\w+)\[(\w+)\.(\w+)\]\|\|\5\.(\w+)\|\|2===\3\.(\w+)\[\5\.\6\]\|\|(\w+)\.drawImage\()/g,
+            "$1if(window.__fxHideBalance)return;$2"));
+        tryHook("hideStats", () => {
+            const getTime = modUtils.dictionary.getTime;
+            const anchor = new RegExp("this\\." + getTime + "=function\\(\\)\\{return \\w+\\[7\\]\\}").exec(modUtils.script);
+            if (!anchor) throw new Error("sidebar anchor not found");
+            const re = /this\.(\w+)=function\(\)\{(\w+)\.drawImage\((\w+),(\w+),(\w+)\)\}/g;
+            re.lastIndex = anchor.index;
+            const m = re.exec(modUtils.script);
+            if (!m || m.index - anchor.index > 20000) throw new Error("sidebar draw not found");
+            const rep = `this.${m[1]}=function(){if(window.__fxHideStats)return;${m[2]}.drawImage(${m[3]},${m[4]},${m[5]})}`;
+            modUtils.script = modUtils.script.slice(0, m.index) + rep + modUtils.script.slice(m.index + m[0].length);
+        });
+
+        modUtils.replace(/^/, `window.__fxHooks=${JSON.stringify(hooks)};`);
+        console.log("FX Plus hooks: " + hooks.join(", "));
+    });
+};

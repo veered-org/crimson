@@ -1,0 +1,427 @@
+// FX Plus tracker: samples the game, derives alerts / recommendations / timers,
+// and writes the post-game report + replay-coach notes + scouting records.
+import * as C from "./core.js";
+import scouting from "./scouting.js";
+
+const HISTORY_KEY = "fxp_history";
+const listeners = new Set();
+export const onUpdate = fn => listeners.add(fn);
+
+let G = null;               // current game record
+let lastState = 0;
+let tps = 1000 / 56;        // ticks per second, re-measured live
+let tpsRef = null;
+let lastReport = null;
+
+export const current = () => G;
+export const lastGameReport = () => lastReport;
+
+export function history() {
+    try { return JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); } catch { return []; }
+}
+function saveHistory(report) {
+    const h = history();
+    h.unshift(report);
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(h.slice(0, 300)));
+}
+
+function newGame() {
+    const n = C.maxPlayers();
+    G = {
+        startedAt: Date.now(), startTick: C.tick(), me: C.me(), n,
+        team: C.isTeamGame(), replay: C.isReplay(), single: C.isSingle(),
+        humans: C.humans(),
+        names: Array.from({ length: n }, (_, p) => C.nameOf(p)),
+        samples: [],               // {t, bal: Int32Array, land: Int32Array, rate, soft, attacking}
+        attacksBy: new Uint32Array(n), attacksOnMe: new Uint32Array(n), troopsOnMe: new Float64Array(n),
+        lastAttacker: new Int32Array(n).fill(-1), lastAttackAt: new Float64Array(n),
+        killedBy: new Int32Array(n).fill(-1), place: new Uint16Array(n),
+        peakLand: new Float64Array(n), aliveCount: 0,
+        myLastAttackAt: -1e9, myDeathAt: null,
+        feed: [], alerts: [], alertCooldown: new Map(),
+        recs: [], neighbors: [], emptyLand: null, timer: null,
+        coach: { idleCap: 0, idleSpans: [], unusedLand: 0, losses: [], overcommits: [] },
+        spawnSeen: false,
+    };
+    G.aliveCount = C.alivePlayers().length;
+}
+
+const nowSec = () => G ? (Date.now() - G.startedAt) / 1000 : 0;
+
+function pushFeed(kind, text, extra = {}) {
+    G.feed.unshift({ t: nowSec(), kind, text, ...extra });
+    if (G.feed.length > 200) G.feed.length = 200;
+}
+function alert(key, level, text, cooldown = 20) {
+    const t = nowSec();
+    if ((G.alertCooldown.get(key) ?? -1e9) + cooldown > t) return;
+    G.alertCooldown.set(key, t);
+    const a = { t, level, text };
+    G.alerts.unshift(a);
+    if (G.alerts.length > 50) G.alerts.length = 50;
+    listeners.forEach(fn => fn({ type: "alert", alert: a }));
+}
+
+// called from the patched game (every attack launch / reinforcement)
+function onAttack(attacker, troops, target) {
+    if (!G || !C.inGame()) return;
+    const me = C.me(), t = nowSec();
+    if (attacker >= G.n) return;
+    G.attacksBy[attacker]++;
+    if (target < G.n) { G.lastAttacker[target] = attacker; G.lastAttackAt[target] = t; }
+    if (attacker === me) G.myLastAttackAt = t;
+    const neutral = target >= G.n;
+    if (target === me && !C.allied(attacker, me)) {
+        G.attacksOnMe[attacker]++;
+        G.troopsOnMe[attacker] += troops;
+        const myBal = C.balances()[me] || 1, ratio = troops / myBal;
+        const lvl = ratio >= 0.5 ? "high" : ratio >= 0.2 ? "mid" : "low";
+        alert("inc" + attacker, lvl, `${G.names[attacker]} is attacking you with ${C.fmt(troops)} (${Math.round(ratio * 100)}% of your troops)`, 8);
+    }
+    if (troops >= 5000 || target === me || attacker === me)
+        pushFeed("attack", neutral ? `${G.names[attacker]} → empty land (${C.fmt(troops)})` : `${G.names[attacker]} → ${G.names[target] ?? "?"} (${C.fmt(troops)})`, { a: attacker, b: neutral ? -1 : target });
+}
+
+/* ---------- map analysis ---------- */
+
+// neighbors of player p: shared border length per owner + neutral border count
+function analyzeBorder(p) {
+    const d = C.pixels(), b = C.borders(p), v = C.view();
+    if (!d || !b || !v) return null;
+    const W = v.w, off = [-4 * W, 4, 4 * W, -4];
+    const shared = new Map();
+    let neutral = 0;
+    const step = Math.max(1, Math.floor(b.length / 20000));
+    for (let i = 0; i < b.length; i += step) {
+        const fP = b[i];
+        for (let k = 0; k < 4; k++) {
+            const q = fP + off[k];
+            if (C.isNeutral(d, q)) { neutral += step; break; }
+            if (C.isOwned(d, q)) {
+                const o = C.ownerOf(d, q);
+                if (o !== p) shared.set(o, (shared.get(o) || 0) + step);
+            }
+        }
+    }
+    return { shared, neutral, borderLen: b.length };
+}
+
+// connected regions of empty land on a coarse grid
+function analyzeEmptyLand(me) {
+    const d = C.pixels(), v = C.view();
+    if (!d || !v) return null;
+    const W = v.w, H = v.h;
+    const k = Math.max(1, Math.ceil(Math.sqrt(W * H / 200000)));
+    const gw = Math.ceil(W / k), gh = Math.ceil(H / k);
+    const cell = new Int32Array(gw * gh);           // -1 neutral unlabeled, 0 other, >0 component id
+    const mine = new Uint8Array(gw * gh);
+    for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
+        const x = Math.min(W - 1, gx * k), y = Math.min(H - 1, gy * k), fP = (y * W + x) * 4;
+        const i = gy * gw + gx;
+        if (C.isNeutral(d, fP)) cell[i] = -1;
+        else if (C.isOwned(d, fP) && C.ownerOf(d, fP) === me) mine[i] = 1;
+    }
+    const comps = [];
+    const stack = new Int32Array(gw * gh);
+    for (let i = 0; i < cell.length; i++) {
+        if (cell[i] !== -1) continue;
+        const id = comps.length + 1;
+        let sp = 0, size = 0, sx = 0, sy = 0, touchesMe = false;
+        stack[sp++] = i; cell[i] = id;
+        while (sp) {
+            const c = stack[--sp], cx = c % gw, cy = (c - cx) / gw;
+            size++; sx += cx; sy += cy;
+            const nb = [cx > 0 ? c - 1 : -1, cx < gw - 1 ? c + 1 : -1, cy > 0 ? c - gw : -1, cy < gh - 1 ? c + gw : -1];
+            for (const n of nb) {
+                if (n < 0) continue;
+                if (mine[n]) touchesMe = true;
+                if (cell[n] === -1) { cell[n] = id; stack[sp++] = n; }
+            }
+        }
+        comps.push({ id, px: size * k * k, x: (sx / size) * k, y: (sy / size) * k, touchesMe });
+    }
+    const total = comps.reduce((s, c) => s + c.px, 0);
+    const nextToMe = comps.filter(c => c.touchesMe).reduce((s, c) => s + c.px, 0);
+    comps.sort((a, b) => b.px - a.px);
+    return { k, gw, gh, cell, mine, comps: comps.filter(c => c.px >= 64 * k * k || c.touchesMe).slice(0, 40), total, nextToMe, at: Date.now() };
+}
+
+/* ---------- timers & recommendations ---------- */
+
+function secondsToCap(p) {
+    const bal0 = C.balances()[p], land = C.lands()[p], soft = C.softCap(p), rate = C.interestRate(p);
+    if (bal0 >= soft) return 0;
+    let bal = bal0, ticks = 0;
+    while (bal < soft && ticks < 20000) {
+        bal += Math.max(1, Math.floor(rate * bal / 1e4));   // every 10 ticks
+        ticks += 10;
+        if (ticks % 100 === 0) bal += land;                 // land income
+    }
+    return ticks >= 20000 ? Infinity : ticks / tps;
+}
+
+function buildRecommendations() {
+    const me = C.me(), bal = C.balances()[me], land = C.lands()[me];
+    const soft = C.softCap(me), hard = C.hardCap(me), rate = C.interestRate(me);
+    const recs = [];
+    G.bestTarget = null;
+    G.bestTargetPct = null;
+    const nb = G.neighbors;
+    const hostile = nb.filter(n => !n.ally);
+    const biggestThreat = hostile.reduce((m, n) => Math.max(m, n.bal), 0);
+    const reserve = Math.min(bal * 0.6, biggestThreat * 0.5);
+    const spare = Math.max(0, bal - reserve);
+    const fill = soft > 0 ? bal / soft : 0;
+    const t2cap = secondsToCap(me);
+    G.timer = { fill, soft, hard, rate, secondsToCap: t2cap, capped: bal >= soft };
+
+    // expansion into empty land
+    const el = G.emptyLand, nextToMe = el?.nextToMe ?? 0;
+    G.expand = null;
+    if (nextToMe > 0) {
+        const cost = nextToMe * C.NEUTRAL_COST;
+        const pct = Math.min(100, Math.max(5, Math.round(100 * Math.min(spare, cost) / Math.max(bal, 1))));
+        if (fill >= 0.95 || rate < 150) {
+            G.expand = { now: true, pct, px: nextToMe, cost };
+            recs.push({ level: "go", text: `Expand now: send ~${pct}% at the empty land (${C.fmt(nextToMe)} px next to you, about ${C.fmt(cost)} troops)` });
+        } else if (fill >= 0.5) {
+            G.expand = { now: true, pct, px: nextToMe, cost };
+            recs.push({ level: "go", text: `Good time to expand: ~${pct}% at the empty land (${C.fmt(nextToMe)} px). Land raises your cap and income.` });
+        } else {
+            G.expand = { now: false, wait: t2cap, px: nextToMe, cost };
+            recs.push({ level: "wait", text: `Let troops grow ${isFinite(t2cap) ? C.fmtTime(Math.min(t2cap, 0.5 * t2cap + 5)) : "a bit"}, then expand into the ${C.fmt(nextToMe)} px of empty land` });
+        }
+    } else if (el && el.total > 0) {
+        recs.push({ level: "info", text: `No empty land touches you. ${C.fmt(el.total)} px of empty land is left on the map.` });
+    }
+
+    // interest
+    if (bal >= soft) recs.push({ level: "go", text: `Troops are at the interest cap (${Math.round(fill * 100)}%). Spend them: interest stops growing above ${C.fmt(soft)}.` });
+
+    // attack target
+    if (!nextToMe && hostile.length) {
+        const myDen = land ? bal / land : 0;
+        const ranked = hostile.map(n => ({ ...n, score: n.border / (1 + n.den) * (n.bal < bal ? 2 : 0.5) })).sort((a, b) => b.score - a.score);
+        const best = ranked[0];
+        if (best && best.bal < spare * 1.2) {
+            G.bestTarget = best.p;
+            G.bestTargetPct = Math.min(100, Math.max(5, Math.round(100 * Math.min(spare, best.bal * 1.3 + best.border * best.den * 0.2) / Math.max(bal, 1))));
+            const pct = Math.min(100, Math.max(10, Math.round(100 * Math.min(spare, best.bal * 1.3 + best.border * best.den * 0.2) / Math.max(bal, 1))));
+            recs.push({ level: "go", text: `Best target: ${best.name}: ${best.den.toFixed(1)} troops/px vs your ${myDen.toFixed(1)}, ${C.fmt(best.border)} px of border. Try ~${pct}%.` });
+        } else if (best) {
+            recs.push({ level: "wait", text: `Every neighbor is too strong to attack right now. Hold, and let interest work (${isFinite(t2cap) ? C.fmtTime(t2cap) + " to cap" : "growing"}).` });
+        }
+    }
+
+    // always mark a best target among hostile neighbours (weak, long shared border)
+    if (G.bestTarget == null && hostile.length) {
+        const ranked = hostile.filter(n => n.border >= 3).map(n => ({ n, sc: n.border / (1 + n.den) * (n.bal < bal ? 2 : 0.5) })).sort((a, b) => b.sc - a.sc);
+        if (ranked[0]) G.bestTarget = ranked[0].n.p;
+    }
+
+    // defense reminder
+    const danger = hostile.filter(n => n.bal > bal * 1.2 && n.border > 0).sort((a, b) => b.bal - a.bal)[0];
+    if (danger) recs.push({ level: "warn", text: `Keep about ${C.fmt(reserve)} back: ${danger.name} has ${(danger.bal / Math.max(bal, 1)).toFixed(1)}× your troops on your border` });
+    return recs;
+}
+
+/* ---------- sampling ---------- */
+
+let lastNeighborAt = 0, lastEmptyAt = 0, lastSampleAt = 0;
+
+function sample() {
+    const t = nowSec(), me = C.me();
+    const bal = C.balances(), land = C.lands();
+    if (!bal || !land) return;
+    const n = G.n;
+
+    // tick rate
+    const tk = C.tick(), now = performance.now();
+    if (tpsRef && tk > tpsRef.tk && now - tpsRef.at > 3000) {
+        tps = 0.7 * tps + 0.3 * (1000 * (tk - tpsRef.tk) / (now - tpsRef.at));
+        tpsRef = { tk, at: now };
+    } else if (!tpsRef || tk < tpsRef.tk) tpsRef = { tk, at: now };
+
+    // a quit / reset zeroes everyone at once: that is not a round of eliminations
+    let stillAlive = 0;
+    for (let p = 0; p < n; p++) if (land[p] > 0) stillAlive++;
+    if (G.aliveCount > 3 && stillAlive < G.aliveCount * 0.3) return;
+
+    // eliminations / peaks
+    let aliveNow = 0;
+    for (let p = 0; p < n; p++) {
+        if (land[p] > G.peakLand[p]) G.peakLand[p] = land[p];
+        if (land[p] > 0) aliveNow++;
+        else if (G.peakLand[p] > 0 && !G.place[p]) {
+            G.place[p] = Math.max(2, aliveNow + 1);
+            const killer = (t - G.lastAttackAt[p] < 30) ? G.lastAttacker[p] : -1;
+            G.killedBy[p] = killer;
+            if (p === me) {
+                G.myDeathAt = t;
+                alert("dead", "high", `You were eliminated${killer >= 0 ? " by " + G.names[killer] : ""}`, 999);
+            }
+            if (p < G.humans || p === me) pushFeed("elim", `${G.names[p]} was eliminated${killer >= 0 ? " by " + G.names[killer] : ""}`, { a: killer, b: p });
+        }
+    }
+    G.aliveCount = aliveNow;
+
+    // neighbors (1 Hz)
+    if (now - lastNeighborAt > 1000 && land[me] > 0) {
+        lastNeighborAt = now;
+        const nbr = analyzeBorder(me);
+        if (nbr) {
+            const prev = new Map(G.neighbors.map(x => [x.p, x]));
+            G.neighbors = [...nbr.shared.entries()].map(([p, border]) => {
+                const den = land[p] ? bal[p] / land[p] : 0;
+                const old = prev.get(p);
+                const hist = (old?.hist || []).concat([[t, bal[p]]]).filter(h => t - h[0] <= 25);
+                return {
+                    p, name: G.names[p], border, bal: bal[p], land: land[p], den,
+                    ally: C.allied(p, me), bot: C.isBot(p), ratio: bal[p] / Math.max(1, bal[me]),
+                    pressure: den / Math.max(0.1, bal[me] / Math.max(1, land[me])),
+                    hist, badge: C.isBot(p) ? null : scouting.badge(G.names[p]),
+                };
+            }).sort((a, b) => b.border - a.border);
+            G.borderNeutral = nbr.neutral;
+
+            // compare against your recent strength, not the dip right after you attack
+            const recent = G.samples.slice(-15).map(x => x.bal[me]);
+            const myRef = Math.max(bal[me], recent.length ? recent.reduce((a, b) => a + b, 0) / recent.length : 0, 0.3 * C.softCap(me), 50);
+            for (const nb of G.neighbors) {
+                if (nb.ally) continue;
+                nb.ratio = nb.bal / myRef;
+                if (nb.ratio >= 1.5 && nb.border >= 20 && nb.bal >= 200)
+                    alert("big" + nb.p, nb.ratio >= 3 ? "high" : "mid", `${nb.name} has ${nb.ratio.toFixed(1)}× your troops on your border`, 45);
+                const h0 = nb.hist[0];
+                if (h0 && t - h0[0] >= 15 && nb.bal > h0[1] * 1.6 && nb.bal - h0[1] > 0.3 * myRef && nb.bal > myRef * 0.7)
+                    alert("save" + nb.p, "mid", `${nb.name} is building up troops fast (${C.fmt(h0[1])} → ${C.fmt(nb.bal)})`, 40);
+            }
+        }
+    }
+
+    // empty land (every 2.5 s; heavier)
+    if (now - lastEmptyAt > 2500) {
+        lastEmptyAt = now;
+        G.emptyLand = analyzeEmptyLand(me);
+    }
+
+    // per-second samples + coach bookkeeping
+    if (now - lastSampleAt >= 1000) {
+        lastSampleAt = now;
+        const soft = C.softCap(me), rate = C.interestRate(me);
+        const attacking = t - G.myLastAttackAt < 4;
+        G.samples.push({ t, bal: Int32Array.from(bal.slice(0, n)), land: Int32Array.from(land.slice(0, n)), rate, soft, attacking });
+        if (land[me] > 0 && !G.replay) {
+            const c = G.coach;
+            if (bal[me] >= soft && !attacking) {
+                c.idleCap++;
+                const last = c.idleSpans[c.idleSpans.length - 1];
+                if (last && last.end >= t - 1.5) last.end = t; else c.idleSpans.push({ start: t, end: t });
+            }
+            if ((G.emptyLand?.nextToMe ?? 0) > 0 && bal[me] >= 0.5 * soft && !attacking) c.unusedLand++;
+            const s10 = G.samples[G.samples.length - 11];
+            if (s10 && s10.land[me] > 50 && land[me] < s10.land[me] * 0.85) {
+                const lost = s10.land[me] - land[me];
+                const lastLoss = c.losses[c.losses.length - 1];
+                const by = G.lastAttacker[me];
+                if (!lastLoss || t - lastLoss.t > 10) c.losses.push({ t, lost, pct: lost / s10.land[me], by: by >= 0 ? G.names[by] : "?" });
+            }
+            if (attacking && G.neighbors.length) {
+                const threat = G.neighbors.filter(x => !x.ally).sort((a, b) => b.bal - a.bal)[0];
+                const lastO = c.overcommits[c.overcommits.length - 1];
+                if (threat && threat.bal > Math.max(500, 0.3 * C.softCap(me)) && bal[me] < threat.bal * 0.25 && (!lastO || t - lastO.t > 20))
+                    c.overcommits.push({ t, left: bal[me], who: threat.name, theirs: threat.bal });
+            }
+        }
+        G.recs = buildRecommendations();
+    }
+    listeners.forEach(fn => fn({ type: "tick" }));
+}
+
+/* ---------- end of game ---------- */
+
+function finishGame(reason) {
+    if (!G || G.samples.length < 5) { G = null; return; }
+    const me = G.me, n = G.n;
+    let li = G.samples.length - 1;
+    while (li > 0 && G.samples[li].land.reduce((a, b) => a + b, 0) === 0) li--;
+    const last = G.samples[li];
+    const startPlayers = G.peakLand.filter(x => x > 0).length;
+    const totalLand = Math.max(1, last.land.reduce((s, x) => s + x, 0) + (G.emptyLand?.total ?? 0));
+    // final placement for players still alive: by land
+    const aliveList = [];
+    for (let p = 0; p < n; p++) if (last.land[p] > 0) aliveList.push(p);
+    aliveList.sort((a, b) => last.land[b] - last.land[a]);
+    aliveList.forEach((p, i) => G.place[p] = i + 1);
+    const winner = aliveList[0];
+    const won = !G.single && !G.replay && (winner === me || (G.team && winner !== undefined && C.allied(winner, me)) );
+    const duration = last.t;
+    const myPeakLand = G.peakLand[me];
+    const myPeakBal = Math.max(...G.samples.map(s => s.bal[me]));
+    const kills = [];
+    for (let p = 0; p < n; p++) if (G.killedBy[p] === me && p !== me) kills.push(G.names[p]);
+
+    // coach notes
+    const c = G.coach, notes = [];
+    if (c.idleCap >= 10) {
+        const longest = c.idleSpans.reduce((m, s) => (s.end - s.start > m.end - m.start ? s : m), { start: 0, end: 0 });
+        notes.push({ level: "warn", t: longest.start, text: `You sat at the interest cap for ${C.fmtTime(c.idleCap)} in total; the longest stretch was ${C.fmtTime(longest.start)}–${C.fmtTime(longest.end)}. Those troops stopped earning interest.` });
+    }
+    if (c.unusedLand >= 8) notes.push({ level: "warn", text: `Empty land next to you went unclaimed for ${C.fmtTime(c.unusedLand)} while you had spare troops. Expand sooner: empty land costs only ${C.NEUTRAL_COST} troops per px.` });
+    c.losses.forEach(l => notes.push({ level: "high", t: l.t, text: `${C.fmtTime(l.t)}: you lost ${Math.round(l.pct * 100)}% of your land (${C.fmt(l.lost)} px) to ${l.by}.` }));
+    c.overcommits.forEach(o => notes.push({ level: "mid", t: o.t, text: `${C.fmtTime(o.t)}: an attack left you with ${C.fmt(o.left)} troops while ${o.who} had ${C.fmt(o.theirs)} next to you.` }));
+    if (!notes.length) notes.push({ level: "go", text: "No major mistakes found: troops kept working and land held." });
+
+    // compact series for charts: me + top 5 by peak land
+    const top = [...Array(n).keys()].filter(p => p !== me && G.peakLand[p] > 0).sort((a, b) => G.peakLand[b] - G.peakLand[a]).slice(0, 5);
+    const stride = Math.max(1, Math.ceil(G.samples.length / 300));
+    const pick = G.samples.filter((_, i) => i % stride === 0);
+    const series = [me, ...top].map(p => ({ p, name: G.names[p], me: p === me, t: pick.map(s => Math.round(s.t)), bal: pick.map(s => s.bal[p]), land: pick.map(s => s.land[p]) }));
+
+    const report = {
+        id: G.startedAt, date: new Date(G.startedAt).toISOString(), reason,
+        mode: G.team ? "team" : G.single ? "single" : "ffa", replay: G.replay,
+        map: (() => { try { return __fx.customLobby?.isActive?.() ? "custom" : (window[dictionary.mapHolder]?.[dictionary.mapInfo]?.name ?? ""); } catch { return ""; } })(),
+        players: startPlayers, humans: G.humans, name: G.names[me],
+        place: G.place[me] || aliveList.indexOf(me) + 1, won, duration,
+        peakLand: myPeakLand, peakShare: myPeakLand / totalLand, peakTroops: myPeakBal,
+        kills, killedBy: G.killedBy[me] >= 0 ? G.names[G.killedBy[me]] : null, diedAt: G.myDeathAt,
+        attacks: G.attacksBy[me], idleCap: c.idleCap, coach: notes, series,
+    };
+
+    // scouting records (humans only, not replays/singleplayer)
+    if (!G.replay && !G.single) {
+        const mins = Math.max(1, duration / 60);
+        for (let p = 0; p < Math.min(G.humans, n); p++) {
+            if (p === me || !G.peakLand[p]) continue;
+            scouting.recordGame(G.names[p], {
+                place: G.place[p] || n, won: p === winner, peakShare: G.peakLand[p] / totalLand,
+                attacksOnMe: G.attacksOnMe[p], troopsOnMe: G.troopsOnMe[p], killedMe: G.killedBy[me] === p,
+                iKilled: G.killedBy[p] === me, attacksPerMin: G.attacksBy[p] / mins,
+            });
+        }
+    }
+    if (!G.replay) saveHistory(report);
+    lastReport = report;
+    listeners.forEach(fn => fn({ type: "report", report }));
+    G = null;
+}
+
+/* ---------- main loop ---------- */
+
+setInterval(() => {
+    try {
+        const s = C.state();
+        if (s === 1 && lastState !== 1) { newGame(); listeners.forEach(fn => fn({ type: "start" })); }
+        if (s === 1 && G) {
+            if (C.isSpawnPhase()) { G.spawnSeen = true; G.startedAt = Date.now(); G.samples.length = 0; }
+            else sample();
+            if (G && G.myDeathAt !== null && nowSec() - G.myDeathAt > 3 && !G.team) { /* keep watching until game ends */ }
+        }
+        if (s !== 1 && lastState === 1 && G) finishGame(s === 2 ? "ended" : "left");
+        lastState = s;
+    } catch (e) { console.error("[fxplus]", e); }
+}, 250);
+
+export const tracker = { onAttack, onUpdate, current, history, lastGameReport, tps: () => tps };
+export default tracker;

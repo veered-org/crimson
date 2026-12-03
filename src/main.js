@@ -21,6 +21,7 @@ import followedAccounts from './followedAccounts.js';
 import passwordReset from './passwordReset.js';
 import savedAccounts from './savedAccounts.js';
 import shipSmoothing from './shipSmoothing.js';
+import './fxplus/index.js';
 
 window.__fx = window.__fx || {};
 const __fx = window.__fx;
@@ -57,4 +58,4 @@ __fx.passwordReset = passwordReset;
 __fx.savedAccounts = savedAccounts;
 __fx.shipSmoothing = shipSmoothing;
 
-console.log('Successfully loaded FX Client');
+console.log('Successfully loaded Crimson Client');

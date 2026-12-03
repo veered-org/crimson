@@ -43,7 +43,7 @@ export function KeybindsInput(/** @type {HTMLElement} */ containerElement) {
         });
         // Button to delete the object
         var deleteButton = document.createElement("button");
-        deleteButton.textContent = "Delete";
+        deleteButton.textContent = "✕"; deleteButton.title = "Delete";
         deleteButton.addEventListener("click", this.deleteObject.bind(this, i));
         objectDiv.appendChild(deleteButton);
 
@@ -52,7 +52,7 @@ export function KeybindsInput(/** @type {HTMLElement} */ containerElement) {
     this.createInputField = function (i, property) {
         let inputField = document.createElement(property === "type" ? "select" : "input");
         if (property === "type") {
-            inputField.innerHTML = '<option value="absolute">Absolute</option><option value="relative">Relative</option>';
+            inputField.innerHTML = '<option value="absolute">Absolute</option><option value="relative">Relative</option><option value="add">Add (points)</option>';
             inputField.addEventListener("change", this.updateObject.bind(this, i, property));
         } else if (property === "key") {
             inputField.type = "text";
@@ -68,6 +68,8 @@ export function KeybindsInput(/** @type {HTMLElement} */ containerElement) {
         }
         if (property === "value" && this.objectArray[i].type === "absolute")
             inputField.value = truncate(this.objectArray[i][property] * 100) + "%";
+        else if (property === "value" && this.objectArray[i].type === "add")
+            inputField.value = truncate(this.objectArray[i][property] * 100);
         else inputField.value = this.objectArray[i][property];
 
         return inputField;
@@ -95,7 +97,7 @@ export function KeybindsInput(/** @type {HTMLElement} */ containerElement) {
         if (index >= this.objectArray.length) return;
         // Update the corresponding property of the object in the array
         const value = property === "value" ? (
-            this.objectArray[index].type === "absolute"
+            this.objectArray[index].type === "absolute" || this.objectArray[index].type === "add"
                 ? truncate(parseFloat(event.target.value) / 100)
                 : parseFloat(event.target.value)
         ) : property === "key" ? event.key : event.target.value;

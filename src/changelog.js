@@ -9,7 +9,7 @@ const window = windowManager.create({
 const title = document.createElement("h1");
 title.textContent = "What's new";
 const description = document.createElement("p");
-description.textContent = `in FX Client v${version}`;
+description.textContent = `in Crimson Client v${version}`;
 window.append(title, description);
 
 const lines = changes.split("\n");

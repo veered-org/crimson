@@ -1,0 +1,17 @@
+// FX Plus entry
+import "./gfx.js";
+import "./menu.js";
+import "./controls.js";
+import "./hotkeys.js";
+import "./emojibar.js";
+import "./topbar.js";
+import "./settingsUI.js";
+import tracker from "./tracker.js";
+import scouting from "./scouting.js";
+import overlay from "./overlay.js";
+import hud from "./hud.js";
+import { prefs, setPref } from "./prefs.js";
+
+window.__fx = window.__fx || {};
+window.__fx.plus = { onAttack: tracker.onAttack, tracker, scouting, overlay, hud, prefs, setPref };
+console.log("Crimson loaded; hooks:", (window.__fxHooks || []).join(", "));

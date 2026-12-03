@@ -12,6 +12,10 @@ if(__fx.settings.applyRecommendedTerritorialSettings){
   bm.buffer.data[9].value=2;
   bm.buffer.data[11].value=2;
   bm.buffer.data[7].value=1;
+  bm.buffer.data[8].value=1;
+}
+if(window.__fx&&__fx.settings){
+  bm.buffer.data[5].value="Lexend";
 }`;
   replaceCode(anchor, anchor + apply, { dictionary: { bm } });
 });

@@ -51,7 +51,7 @@ function applyPatches(/** @type {ModUtils} */ { replace, replaceOne, replaceRawC
     // Add update information
     replaceRawCode(`new k("🚀 New Game Update","The game was updated! Please reload the game. An internet connection is required.",!0,[`,
         `new k("🚀 New Game Update","The game was updated! Please reload the game. An internet connection is required."
-        + "<div style='border: white; border-width: 1px; border-style: solid; margin: 10px; padding: 5px;'><h2>FX Client is not yet compatible with the latest version of the game.</h2><p>Updates should normally be available within a few hours.<br>You can still use FX to play in singleplayer mode.</p></div>",!0,[`
+        + "<div style='border: white; border-width: 1px; border-style: solid; margin: 10px; padding: 5px;'><h2>Crimson Client is not yet compatible with the latest version of the game.</h2><p>Updates should normally be available within a few hours.<br>You can still use FX to play in singleplayer mode.</p></div>",!0,[`
     );
 
     // Max size for custom maps: from 4096x4096 to 8192x8192
@@ -84,8 +84,8 @@ function applyPatches(/** @type {ModUtils} */ { replace, replaceOne, replaceRawC
         // add buttons
         replaceRawCode(`,new nQ("☰<br>"+__L(),function(){aD6(3)},aa.ks),new nQ("",function(){at.d5(12)},aa.kg,!1)]`,
             `,new nQ("☰<br>"+__L(),function(){aD6(3)},aa.ks),new nQ("",function(){at.d5(12)},aa.kg,!1),
-            new nQ("FX Client settings", function() { __fx.WindowManager.openWindow("settings"); }, "rgba(0, 0, 20, 0.5)"),
-            new nQ("Join/Create custom lobby", function() { __fx.customLobby.showJoinPrompt(); }, "rgba(20, 9, 77, 0.5)")]`)
+            new nQ("⚙ Settings", function() { __fx.WindowManager.openWindow("settings"); }, "rgba(40, 14, 24, 0.9)"),
+            new nQ("Custom lobby", function() { __fx.customLobby.showJoinPrompt(); }, "rgba(40, 14, 24, 0.9)")]`)
         // set position
         replaceRawCode(`aZ.g5.vO(aD3[3].button,x+a0S+gap,a3X+h+gap,a0S,h);`,
             `aZ.g5.vO(aD3[3].button,x+a0S+gap,a3X+h+gap,a0S,h);
@@ -100,7 +100,7 @@ function applyPatches(/** @type {ModUtils} */ { replace, replaceOne, replaceRawC
         // and also register the keybind handler functions
         replaceOne(/}(function \w+\((\w+)\){return!\(1<\2&&1===(?<attackPercentage>\w+)\|\|\(1<\2&&\2\*\3-\3<1\/1024\?\2=\(\3\+1\/1024\)\/\3:\2<1)/g,
             "} this.setAbsolutePercentage = function(newPercentage) { $<attackPercentage> = newPercentage; }; "
-            + "__fx.keybindFunctions.setAbsolute = this.setAbsolutePercentage; "
+            + "__fx.keybindFunctions.setAbsolute = this.setAbsolutePercentage; __fx.keybindFunctions.getAbsolute = function() { return $<attackPercentage>; }; "
             + `__fx.keybindFunctions.setRelative = (arg1) => ${attackBarObject}.${setRelative}(arg1); $1`);
         // insert keybind handling code into the keyDown handler function
         replaceOne(new RegExp(/(function \w+\((?<event>\w+)\){)(\w+\(\)\|\|(?<typing>0<\w+\.\w+)\|\|[^}]+matched)/g.source.replace(/matched/g, escapeRegExp(match)), "g"),
@@ -112,7 +112,8 @@ function applyPatches(/** @type {ModUtils} */ { replace, replaceOne, replaceRawC
         `il = __fx.settings.startingPercentageEnabled ? (__fx.settings.startingPercentage || 50) / 100 : (bm.eU.data[182].value+1)/1024`)
 
     // Set the default font to Trebuchet MS
-    replace(/sans-serif"/g, 'Trebuchet MS"');
+    replace(/sans-serif"/g, 'Lexend, sans-serif"');
+    replace(/Arial Black/g, 'Lexend');
 
     // Realistic bot names setting
     // matches c4[i] = c4[i].replace(a6U[dx], a6V[dx])

@@ -1,0 +1,72 @@
+// Crimson hotkeys: one key press = one "expand into empty land" order (default G).
+import * as C from "./core.js";
+import tracker from "./tracker.js";
+import { prefs } from "./prefs.js";
+
+let flashT = 0;
+function flash(text, ok) {
+    const el = document.getElementById("fxp-expand");
+    if (!el) return;
+    clearTimeout(flashT);
+    el.dataset.flash = "1";
+    el.className = "xp " + (ok ? "go" : "warn");
+    el.textContent = text;
+    flashT = setTimeout(() => delete el.dataset.flash, 1500);
+}
+
+export function expandNow() {
+    if (!C.inGame() || C.isReplay() || C.isSpawnPhase() || !C.alive(C.me()) || !window.__fxExpand) return false;
+    const G = tracker.current();
+    if (prefs.expandSmart && G?.expand?.pct && window.__fx?.keybindFunctions?.setAbsolute)
+        window.__fx.keybindFunctions.setAbsolute(G.expand.pct / 100);
+    const ok = window.__fxExpand(C.me());
+    flash(ok ? `Expanding${prefs.expandSmart && G?.expand?.pct ? " with " + G.expand.pct + "%" : ""}` : "No empty land next to you", ok);
+    return ok;
+}
+
+// best tick: interest is paid on ticks ending in 9.
+//  - below the interest cap: send right AFTER the payout (tick ending in 0), so the troops you send
+//    still collect this round's interest;
+//  - above the cap: send right away (before the payout) — a lower balance raises your interest rate,
+//    so the payout on the troops you keep goes up.
+let waiting = false;
+function onBestTick(action, waitText) {
+    if (!prefs.expandOnPayout) return action();
+    if (waiting) return;
+    const me = C.me();
+    if (C.balances()?.[me] >= C.softCap(me)) return action();
+    const t0 = C.tick();
+    if (t0 % 10 === 0) return action();
+    waiting = true;
+    flash(waitText, true);
+    const iv = setInterval(() => {
+        const t = C.tick();
+        if (t % 10 === 0 || t - t0 >= 10 || !C.inGame()) { clearInterval(iv); waiting = false; action(); }
+    }, 8);
+}
+export const expandOnPayout = () => onBestTick(expandNow, "Expanding on next payout…");
+
+// attack the highlighted best target (recommended %, same tick timing as the expand key)
+export function attackBestTarget() {
+    const G = tracker.current(), t = G?.bestTarget;
+    if (t == null || !window.__fxAttack || !C.inGame() || C.isReplay() || !C.alive(C.me())) return false;
+    onBestTick(() => {
+        if (prefs.expandSmart && G.bestTargetPct && window.__fx?.keybindFunctions?.setAbsolute) window.__fx.keybindFunctions.setAbsolute(G.bestTargetPct / 100);
+        window.__fxAttack(t);
+        flash(`Attacking ${C.nameOf(t)}`, true);
+    }, "Attacking on next payout…");
+    return true;
+}
+window.__crimsonAttackBest = attackBestTarget;
+
+document.addEventListener("keydown", e => {
+    if (!prefs.expandKey || e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target;
+    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+    if (e.key.toLowerCase() !== prefs.expandKey.toLowerCase()) return;
+    if (!C.inGame()) return;
+    e.preventDefault(); e.stopPropagation();
+    expandOnPayout();
+}, true);
+
+window.__crimsonExpand = expandNow;

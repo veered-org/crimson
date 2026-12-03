@@ -1,0 +1,246 @@
+// Crimson main screen: dark crimson styling, no clan box, glass card behind the menu, dashboard button.
+import { getVar } from "../gameInterface.js";
+
+const CLAN_LABELS = ["Top Clan", "Best Clan Member", "Top Admin", "Best 1v1 Player", "Best Battle Royale Player", "Richest Player", "Top Patreon", "Best Zombie Player"];
+
+const css = `
+body > button.fx-box:not(.pc-swatch), body > input.fx-box {
+  font-family: Lexend, "Trebuchet MS", system-ui, sans-serif !important;
+  font-size: 14px !important; letter-spacing: .02em;
+  background: linear-gradient(180deg, rgba(40,14,24,.92), rgba(20,8,14,.94)) !important;
+  border: 1px solid rgba(179,18,46,.55) !important; border-radius: 10px !important;
+  box-shadow: 0 4px 14px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.08) !important;
+  color: #fbecee !important; transition: transform .12s, box-shadow .12s, border-color .12s !important;
+}
+body > button.fx-box:not(.pc-swatch):hover {
+  border-color: #E0475F !important; transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(0,0,0,.5), 0 0 0 1px rgba(224,71,95,.35), 0 0 18px rgba(179,18,46,.25) !important;
+}
+body > button.fx-box.pc-primary {
+  background: linear-gradient(180deg, #E0475F, #8E0E24) !important; color: #ffffff !important;
+  font-weight: 600 !important; border-color: #F28A9A !important;
+}
+body > input.fx-box { font-size: 16px !important; }
+body > button.fx-box:not(.pc-swatch) { display: flex !important; align-items: center; justify-content: center; gap: 10px; }
+body > button.fx-box .pc-mico { font-size: 1.25em; line-height: 1; }
+body > button.fx-box.pc-big { font-size: 19px !important; font-weight: 600 !important; letter-spacing: .05em; }
+body > button.fx-box.pc-swatch { border: 1px solid rgba(179,18,46,.7) !important; border-radius: 10px !important; }
+.pc-hidden, body > button.fx-box.pc-hidden, body > div.fx-box.pc-hidden { display: none !important; }
+#pc-dim { position: fixed; inset: 0; z-index: 0; pointer-events: none; display: none;
+  backdrop-filter: blur(7px) saturate(1.2) brightness(.62); -webkit-backdrop-filter: blur(7px) saturate(1.2) brightness(.62);
+  background: radial-gradient(ellipse 70% 60% at 50% 42%, rgba(120,14,36,.18), rgba(16,4,9,.62) 75%),
+              linear-gradient(180deg, rgba(10,3,6,.15), rgba(10,3,6,.55)); }
+#pc-card { position: fixed; z-index: 0; pointer-events: none; display: none; border-radius: 22px;
+  background: linear-gradient(180deg, rgba(36,10,18,.78), rgba(18,6,11,.86));
+  border: 1px solid rgba(224,71,95,.28); box-shadow: 0 30px 80px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.06); }
+#pc-card::before { content: ""; position: absolute; left: 22px; right: 22px; top: 0; height: 2px; border-radius: 2px;
+  background: linear-gradient(90deg, transparent, #E0475F, transparent); }
+#pc-logo { position: fixed; z-index: 1; display: none; pointer-events: none; height: auto;
+  filter: drop-shadow(0 10px 30px rgba(179,18,46,.35)); animation: pcLogoIn .6s cubic-bezier(.2,.8,.2,1); }
+@keyframes pcLogoIn { from { opacity: 0; transform: translateY(-10px) scale(.97); } to { opacity: 1; transform: none; } }
+#pc-foot { position: fixed; z-index: 2; display: none; flex-direction: column; align-items: center; gap: 8px;
+  font: 13px Lexend, "Trebuchet MS", sans-serif; color: #c9b3b8; text-shadow: 0 1px 3px rgba(0,0,0,.8); }
+#pc-foot .pc-more { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center; }
+#pc-foot .pc-more span { opacity: .8; margin-right: 2px; }
+#pc-foot a { color: #fbe3e6; text-decoration: none; padding: 4px 12px; border-radius: 999px; font-weight: 500;
+  background: rgba(36,10,18,.7); border: 1px solid rgba(224,71,95,.35); transition: background .12s, border-color .12s; }
+#pc-foot a:hover { background: rgba(140,16,40,.85); border-color: #E0475F; }
+#pc-foot .pc-meta { font-size: 12px; opacity: .7; }
+#canvasA.pc-ken { animation: pcKen 50s ease-in-out infinite alternate; transform-origin: 50% 50%; }
+@keyframes pcKen { from { transform: scale(1.02); } to { transform: scale(1.1) translate(-1%, -1%); } }
+body > button.fx-box.pc-mid { font-size: 16px !important; font-weight: 500 !important; }
+body > input.fx-box { font-size: 17px !important; text-align: center; }
+#pc-dash-btn { position: fixed; z-index: 2; display: none; cursor: pointer;
+  font: 500 13px Lexend, "Trebuchet MS", sans-serif; color: #E0475F; background: rgba(20,8,14,.9);
+  border: 1px solid rgba(179,18,46,.55); border-radius: 10px; padding: 0; }
+/* ---------- game pages (Game Menu, Custom Scenario, Leaderboards, ...) ---------- */
+div.fx-page { background: radial-gradient(ellipse at 50% 0%, rgba(90,16,32,.35), rgba(10,3,6,.55) 70%) !important; }
+div.fx-page > div:not(.fx-line) { background: rgba(14,5,9,.86) !important; backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px);
+  font-family: Lexend, "Trebuchet MS", system-ui, sans-serif !important; font-size: 14px !important; }
+div.fx-page > div:not(.fx-line) > div { max-width: 1180px; margin: 0 auto; box-sizing: border-box; padding: 22px 20px !important; gap: 12px !important;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)) !important; grid-auto-rows: minmax(88px, auto) !important; }
+div.fx-page > div.fx-line:first-of-type, div.fx-page > div.fx-line { background: linear-gradient(180deg, rgba(40,10,18,.95), rgba(20,6,11,.95)) !important;
+  border-color: rgba(179,18,46,.55) !important; border-width: 1px !important; }
+div.fx-page h1 { font-family: Lexend, "Trebuchet MS", sans-serif !important; font-weight: 600 !important; font-size: 26px !important;
+  letter-spacing: .06em; color: #fbecee !important; text-shadow: 0 2px 12px rgba(179,18,46,.45); }
+div.fx-page h1::after { content: ""; display: block; width: 64px; height: 2px; margin: 8px auto 0; border-radius: 2px;
+  background: linear-gradient(90deg, transparent, #E0475F, transparent); }
+div.fx-page button, div.fx-page input, div.fx-page select, div.fx-page textarea {
+  font-family: Lexend, "Trebuchet MS", system-ui, sans-serif !important; }
+div.fx-page > div:not(.fx-line) button.fx-box {
+  font-size: 14px !important; font-weight: 500 !important; color: #f3e6e8 !important; letter-spacing: .02em;
+  background: linear-gradient(180deg, rgba(48,14,24,.95), rgba(24,8,14,.97)) !important;
+  border: 1px solid rgba(179,18,46,.45) !important; border-radius: 12px !important;
+  box-shadow: 0 4px 14px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.06) !important;
+  display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 10px 8px !important;
+  transition: transform .12s, border-color .12s, box-shadow .12s !important; cursor: pointer; }
+div.fx-page > div:not(.fx-line) button.fx-box:hover { transform: translateY(-2px); border-color: #E0475F !important;
+  box-shadow: 0 8px 22px rgba(0,0,0,.5), 0 0 18px rgba(179,18,46,.35) !important; }
+div.fx-page button.fx-box.pc-hl { border-color: #E0475F !important; color: #ffd4da !important;
+  background: linear-gradient(180deg, rgba(120,18,40,.9), rgba(60,10,22,.95)) !important; }
+div.fx-page .pc-ico { font-size: 26px; line-height: 1; filter: drop-shadow(0 2px 4px rgba(0,0,0,.5)); }
+div.fx-page .pc-lbl { line-height: 1.25; text-align: center; }
+/* cards inside pages (e.g. Custom Scenario sections) */
+div.fx-page > div:not(.fx-line) div.fx-box { background: rgba(30,10,16,.9) !important; border: 1px solid rgba(179,18,46,.35) !important; border-radius: 12px !important; }
+/* footer: Back etc. as pills */
+div.fx-page > div.fx-line:last-of-type > div { display: flex; justify-content: center; align-items: center; gap: 12px; }
+div.fx-page > div.fx-line:last-of-type button { font-size: 15px !important; font-weight: 500 !important; color: #fbecee !important;
+  background: rgba(60,14,26,.9) !important; border: 1px solid rgba(179,18,46,.6) !important; border-radius: 999px !important;
+  height: 46px !important; max-height: 60% !important; margin: auto 0 !important; padding: 0 28px !important; min-width: 160px; width: auto !important; flex: 0 0 auto; }
+div.fx-page > div.fx-line:last-of-type button:hover { background: rgba(120,18,40,.95) !important; border-color: #E0475F !important; }
+#pc-links { position: fixed; z-index: 2; display: none; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap;
+  font: 13px Lexend, "Trebuchet MS", sans-serif; color: #d9c3c7; text-shadow: 0 1px 3px rgba(0,0,0,.8); }
+#pc-links a { color: #f28a9a; text-decoration: none; font-weight: 500; }
+#pc-links a:hover { color: #fff; text-decoration: underline; }
+#pc-links i { font-style: normal; opacity: .6; }
+#pc-dash-btn:hover { border-color: #E0475F; box-shadow: 0 0 16px rgba(179,18,46,.3); }
+`;
+const style = document.createElement("style");
+style.textContent = css;
+const dim = Object.assign(document.createElement("div"), { id: "pc-dim" });
+const card = Object.assign(document.createElement("div"), { id: "pc-card" });
+const dash = Object.assign(document.createElement("button"), { id: "pc-dash-btn", textContent: "📊 Dashboard" });
+const logo = Object.assign(document.createElement("img"), { id: "pc-logo", src: "assets/logo_title.png", alt: "Crimson Client" });
+const foot = Object.assign(document.createElement("div"), { id: "pc-foot" });
+dash.onclick = () => window.__fx?.plus?.hud?.openDashboard?.();
+
+
+// main-page words in the player's language (the game itself already starts in the browser language)
+const WORDS = {
+    single: { en: "Single player", es: "Un jugador", pt: "Um jogador", fr: "Solo", de: "Einzelspieler", it: "Giocatore singolo", nl: "Singleplayer",
+        pl: "Jeden gracz", ru: "Одиночная игра", uk: "Одиночна гра", tr: "Tek oyunculu", ja: "シングルプレイ", ko: "싱글 플레이", zh: "单人游戏",
+        "zh-TW": "單人遊戲", he: "שחקן יחיד", ar: "لاعب واحد", id: "Pemain tunggal", vi: "Chơi đơn", sv: "Enspelare", cs: "Jeden hráč",
+        ro: "Un jucător", hu: "Egyjátékos", el: "Ένας παίκτης", th: "ผู้เล่นคนเดียว" },
+    more: { en: "More games", es: "Más juegos", pt: "Mais jogos", fr: "Plus de jeux", de: "Mehr Spiele", it: "Altri giochi", nl: "Meer games",
+        pl: "Więcej gier", ru: "Ещё игры", uk: "Більше ігор", tr: "Daha fazla oyun", ja: "他のゲーム", ko: "더 많은 게임", zh: "更多游戏",
+        "zh-TW": "更多遊戲", he: "עוד משחקים", ar: "المزيد من الألعاب", id: "Game lainnya", vi: "Thêm trò chơi", sv: "Fler spel", cs: "Další hry",
+        ro: "Mai multe jocuri", hu: "További játékok", el: "Περισσότερα παιχνίδια", th: "เกมอื่น ๆ" },
+};
+function lang() {
+    const l = (navigator.languages?.[0] || navigator.language || "en");
+    if (/^zh-(TW|HK|MO|Hant)/i.test(l)) return "zh-TW";
+    return l.split("-")[0].toLowerCase();
+}
+const word = k => WORDS[k][lang()] || WORDS[k].en;
+// the game's own translated strings (Multiplayer / Settings), falling back to English
+const gameWord = (n, en) => { try { const t = typeof window.L === "function" ? window.L(n) : ""; return t && typeof t === "string" ? t : en; } catch { return en; } };
+
+const links = document.createElement("div");
+links.id = "pc-links";
+const LINKS = [["Musket", "https://musket.veered.org"], ["Merlot", "https://merlot.vee.red"], ["veered.org", "https://veered.org"]];
+
+function attach() {
+    if (!style.isConnected) document.head.appendChild(style);
+    const canvas = document.getElementById("canvasA");
+    if (!dim.isConnected && canvas) canvas.insertAdjacentElement("afterend", dim);
+    if (!card.isConnected && canvas) dim.insertAdjacentElement("afterend", card);
+    if (!logo.isConnected && canvas) card.insertAdjacentElement("afterend", logo);
+    if (!foot.isConnected) document.body.appendChild(foot);
+    if (!dash.isConnected) document.body.appendChild(dash);
+    if (!links.isConnected) document.body.appendChild(links);
+}
+
+// split "🔑 My Account" into a big icon + label on game-page buttons
+const ICON_RE = /^\s*([^\p{L}\p{N}\s]+|ℹ️?|i(?=\s))\s+([\s\S]+)$/u;
+function decoratePages() {
+    document.querySelectorAll("div.fx-page > div:not(.fx-line) button.fx-box").forEach(b => {
+        const col = b.style.color.replace(/\s/g, "");
+        b.classList.toggle("pc-hl", !!col && col !== "rgb(255,255,255)" && col !== "white");
+        if (b.dataset.pcDone === b.textContent) return;
+        if (b.children.length) { b.dataset.pcDone = b.textContent; return; }
+        const m = ICON_RE.exec(b.textContent);
+        if (m) {
+            b.textContent = "";
+            const ico = Object.assign(document.createElement("span"), { className: "pc-ico", textContent: /^(i|\u2139)/.test(m[1]) ? "ℹ️" : m[1] });
+            const lbl = Object.assign(document.createElement("span"), { className: "pc-lbl", textContent: m[2].trim() });
+            b.append(ico, lbl);
+        }
+        b.dataset.pcDone = b.textContent;
+    });
+}
+
+function tick() {
+    attach();
+    decoratePages();
+    // clan box (bottom-left rotating "Top Clan" panel)
+    document.querySelectorAll("body > div.fx-box").forEach(div => {
+        if (div.querySelector("canvas") && CLAN_LABELS.some(l => div.textContent.includes(l))) div.classList.add("pc-hidden");
+    });
+    const buttons = [...document.querySelectorAll("body > button.fx-box")];
+    buttons.forEach(b => {
+        const t = b.innerText.trim();
+        b.classList.toggle("pc-swatch", t === "");
+        b.classList.toggle("pc-primary", b.dataset.pcRole === "multi");
+    });
+    // main page = name, color, Multiplayer, Single player, Settings (everything else lives in Settings)
+    // identify the game's menu buttons by their order (works in every language):
+    // Multiplayer, Custom Scenario, My Account, Game Menu, color swatch, Settings, Custom lobby
+    const ROLES = ["multi", "single", "account", "gamemenu", "swatch", "settings", "lobby"];
+    if (buttons.length >= 7 && !buttons.some(b => b.dataset.pcRole)) buttons.slice(0, 7).forEach((b, i) => b.dataset.pcRole = ROLES[i]);
+    const role = r => buttons.find(b => b.dataset.pcRole === r);
+    const multi = role("multi"), single = role("single"), settingsBtn = role("settings");
+    for (const b of buttons) if (/^(account|gamemenu|lobby)$/.test(b.dataset.pcRole || "")) b.classList.add("pc-hidden");
+    dash.style.display = "none";
+    const name = document.querySelector("body > input.fx-box");
+    const swatch = role("swatch") || buttons.find(b => b.classList.contains("pc-swatch"));
+    const inMenu = (getVar("gameState") ?? 0) === 0 && name && name.offsetParent !== null && !document.querySelector("div.fx-page");
+    for (const el of [card, dim, logo, foot]) el.style.display = inMenu ? (el === foot ? "flex" : "block") : "none";
+    links.style.display = "none";
+    document.getElementById("canvasA")?.classList.toggle("pc-ken", !!inMenu);
+    if (!inMenu || !multi || !single || !settingsBtn) return;
+    const label = (b, ico, text) => {
+        if (b.dataset.pcLabel === text) return;
+        b.dataset.pcLabel = text;
+        b.innerHTML = `<span class="pc-mico">${ico}</span><span>${text}</span>`;
+    };
+    label(multi, "⚔️", gameWord(411, "Multiplayer"));
+    label(single, "🗡️", word("single"));
+    label(settingsBtn, "⚙️", gameWord(396, "Settings"));
+    multi.classList.add("pc-big");
+    single.classList.add("pc-mid");
+
+    // geometry (CSS px), everything centred
+    const vw = innerWidth, vh = innerHeight;
+    const W = Math.round(Math.max(300, Math.min(400, vw * 0.3)));
+    const pad = 24, nameH = 50, multiH = 72, singleH = 54, setH = 46;
+    const cardH = pad + nameH + 16 + multiH + 12 + singleH + 12 + setH + pad;
+    const logoW = Math.round(Math.min(640, vw * 0.62)), logoH = Math.round(logoW / 8.64);
+    const footH = 52, total = logoH + 34 + cardH + 22 + footH;
+    const top0 = Math.max(16, Math.round((vh - total) / 2 - vh * 0.02));
+    Object.assign(logo.style, { left: Math.round((vw - logoW) / 2) + "px", top: top0 + "px", width: logoW + "px" });
+    const cardW = W + 2 * pad, cardL = Math.round((vw - cardW) / 2), cardT = top0 + logoH + 34;
+    Object.assign(card.style, { left: cardL + "px", top: cardT + "px", width: cardW + "px", height: cardH + "px" });
+    const x0 = cardL + pad;
+    let y = cardT + pad;
+    Object.assign(name.style, { left: x0 + "px", top: y + "px", width: (W - nameH - 10) + "px", height: nameH + "px" });
+    if (swatch) Object.assign(swatch.style, { left: (x0 + W - nameH) + "px", top: y + "px", width: nameH + "px", height: nameH + "px" });
+    y += nameH + 16;
+    const place = (b, h) => { Object.assign(b.style, { left: x0 + "px", top: y + "px", width: W + "px", height: h + "px" }); y += h + 12; };
+    place(multi, multiH); place(single, singleH); place(settingsBtn, setH);
+    if (foot.dataset.lang !== lang() || foot.dataset.wins !== String(window.__fx?.wins?.count ?? 0)) {
+        foot.dataset.lang = lang();
+        foot.dataset.wins = String(window.__fx?.wins?.count ?? 0);
+        foot.innerHTML = `<div class="pc-more"><span>${word("more")}</span>` + LINKS.map(([t, u]) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`).join("") + `</div>`
+            + `<div class="pc-meta">🏆 ${foot.dataset.wins} · Crimson Client</div>`;
+    }
+    Object.assign(foot.style, { left: 0, width: vw + "px", top: (cardT + cardH + 22) + "px" });
+}
+setInterval(() => { try { tick(); } catch (e) { console.error("[crimson menu]", e); } }, 250);
+
+
+// open an entry of the game's own "Game Menu" page (used by the Settings > Game menu tab)
+const GM_ORDER = ["My Account", "Leaderboards", "Logs", "Clan Charts", "Replay", "Gold Transfer", "Propaganda", "Join Lobby 2", "Settings",
+    "Account Recovery", "Links", "Game Version", "Delete Data", "Privacy Settings"];
+export function openGameMenuItem(label) {
+    const all = [...document.querySelectorAll("body > button.fx-box")];
+    const gm = all.find(b => b.dataset.pcRole === "gamemenu") || all.find(b => /Game Menu/i.test(b.innerText));
+    if (!gm) return;
+    gm.click();
+    let tries = 0;
+    const t = setInterval(() => {
+        const grid = [...document.querySelectorAll("div.fx-page > div:not(.fx-line) button")];
+        const btn = grid.find(b => b.textContent.replace(/\s+/g, " ").includes(label)) || (grid.length >= GM_ORDER.length ? grid[GM_ORDER.indexOf(label)] : null);
+        if (btn || ++tries > 20) { clearInterval(t); btn?.click(); }
+    }, 80);
+}
+window.__crimsonOpenGameMenuItem = openGameMenuItem;

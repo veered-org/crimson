@@ -17,6 +17,8 @@ export const keybindHandler = key => {
 };
 function executeKeybind(keybind) {
     if (keybind.type === "absolute") keybindFunctions.setAbsolute(keybind.value);
+    else if (keybind.type === "add" && keybindFunctions.getAbsolute)
+        keybindFunctions.setAbsolute(Math.min(1, Math.max(1 / 1024, keybindFunctions.getAbsolute() + keybind.value)));
     else keybindFunctions.setRelative(keybind.value);
     keybindFunctions.repaintAttackPercentageBar();
 }

@@ -1,3 +1,9 @@
+@font-face{font-family:Lexend;src:url(fonts/Lexend_Light.ttf) format('truetype');font-weight:300;font-display:block}
+@font-face{font-family:Lexend;src:url(fonts/Lexend_Regular.ttf) format('truetype');font-weight:400;font-display:block}
+@font-face{font-family:Lexend;src:url(fonts/Lexend_Medium.ttf) format('truetype');font-weight:500;font-display:block}
+@font-face{font-family:Lexend;src:url(fonts/Lexend_SemiBold.ttf) format('truetype');font-weight:600;font-display:block}
+@font-face{font-family:Lexend;src:url(fonts/Lexend_Bold.ttf) format('truetype');font-weight:700;font-display:block}
+@font-face{font-family:Lexend;src:url(fonts/Lexend_ExtraBold.ttf) format('truetype');font-weight:800;font-display:block}
 .scrollable {
 	overflow-y: auto;
 }
@@ -16,7 +22,7 @@
 	width           : 90%;
 	top             : 0;
 	color           : white;
-	font-family     : 'Trebuchet MS', 'Franklin Gothic Medium', Arial, sans-serif;
+	font-family     : Lexend, 'Trebuchet MS', Arial, sans-serif;
 	margin          : auto;
 	margin-top      : 20px;
 	right           : 0;
@@ -309,7 +315,7 @@ label.checkbox .checkmark:after {
 	width           : 60%;
 	bottom          : calc(5vw + 12px);
 	color           : white;
-	font-family     : 'Trebuchet MS', 'Franklin Gothic Medium', Arial, sans-serif;
+	font-family     : Lexend, 'Trebuchet MS', Arial, sans-serif;
 	margin          : auto;
 	right           : 0;
 	left            : 0;
@@ -417,7 +423,7 @@ label.checkbox .checkmark:after {
 	padding-bottom  : 20px;
 	padding-left    : 20px;
 	padding-right   : 20px;
-	font-family     : 'Trebuchet MS', 'Arial Narrow', Arial, sans-serif;
+	font-family     : Lexend, 'Trebuchet MS', Arial, sans-serif;
 	text-align      : center;
 }
 
@@ -469,3 +475,5 @@ label.checkbox .checkmark:after {
 .fx-smooth label.checkbox input:checked ~ .checkmark { background-color: rgba(0, 255, 0, 0.5); }
 @supports not selector(::-webkit-scrollbar) { .fx-smooth * { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.3) transparent; } }
 @media (prefers-reduced-motion: reduce) { .fx-smooth * { animation: none !important; transition: none !important; } }
+
+body, button, input, select, textarea, .window { font-family: Lexend, 'Trebuchet MS', Arial, sans-serif; }
