@@ -477,3 +477,12 @@ label.checkbox .checkmark:after {
 @media (prefers-reduced-motion: reduce) { .fx-smooth * { animation: none !important; transition: none !important; } }
 
 body, button, input, select, textarea, .window { font-family: Lexend, 'Trebuchet MS', Arial, sans-serif; }
+
+/* crimson windows (player list, donation history, custom lobby, ...) */
+.window:not(.pc-settings) { background: linear-gradient(180deg, rgba(40,12,20,.96), rgba(18,6,11,.97)) !important; color: #f3e6e8;
+  border: 1px solid rgba(224,71,95,.5) !important; border-radius: 16px !important; box-shadow: 0 24px 70px rgba(0,0,0,.6); font-family: Lexend, "Trebuchet MS", sans-serif; }
+.window h1, .window h2, .window h3 { color: #E0475F; font-family: Lexend, sans-serif; font-weight: 600; }
+.window button { background: rgba(60,14,26,.9); color: #fbecee; border: 1px solid rgba(224,71,95,.55); border-radius: 10px; font-family: Lexend, sans-serif; }
+.window button:hover { background: rgba(140,16,40,.9) !important; border-color: #E0475F; }
+.window input, .window select { background: rgba(10,3,6,.6); color: #fbecee; border: 1px solid rgba(224,71,95,.35); border-radius: 8px; font-family: Lexend, sans-serif; }
+::-webkit-scrollbar-thumb { background: rgba(224,71,95,.45); border-radius: 6px; }
