@@ -49,7 +49,7 @@ hud.id = "fxp-hud";
 hud.innerHTML = `
  <div class="row"><span class="lab">Troops</span><b id="fxp-troops" class="tr"></b></div>
  <div class="bar"><div id="fxp-tfill" style="width:0"></div></div>
- <div class="row"><span class="lab">Next payout</span><b id="fxp-tick"></b></div>
+ <div class="row"><span class="lab">Land income in</span><b id="fxp-tick"></b></div>
  <div class="ticks" id="fxp-ticks">${"<i></i>".repeat(10)}</div>
  <div class="row"><span class="lab">Interest</span><b id="fxp-rate"></b></div>
  <div class="bar"><div id="fxp-fill" style="width:0"></div></div>

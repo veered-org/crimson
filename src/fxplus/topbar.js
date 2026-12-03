@@ -45,11 +45,12 @@ function frame() {
     const tr = document.getElementById("fxp-troops");
     if (!tr) return;
     const me = C.me(), bal = C.balances()[me], soft = C.softCap(me);
-    const phase = C.tick() % 10;                  // payout happens on ticks ending in 9
+    // land income is paid every 100 ticks (~5.6 s); count it down in 10 steps like the old FX bars
+    const phase = Math.floor((C.tick() % 100) / 10);
     tr.textContent = Math.round(bal).toLocaleString();
     tr.classList.toggle("cap", bal >= soft);
     document.getElementById("fxp-tfill").style.width = Math.min(100, 100 * bal / Math.max(1, soft)).toFixed(1) + "%";
-    document.getElementById("fxp-tick").textContent = phase === 9 ? "now" : (9 - phase) + (9 - phase === 1 ? " tick" : " ticks");
+    document.getElementById("fxp-tick").textContent = phase === 9 ? "now" : String(9 - phase);
     const ticks = document.getElementById("fxp-ticks");
     ticks.classList.toggle("pay", phase === 9);
     [...ticks.children].forEach((t, i) => t.classList.toggle("on", i <= phase));

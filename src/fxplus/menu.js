@@ -159,80 +159,119 @@ function decoratePages() {
     });
 }
 
+// ---------- Crimson main menu: our own DOM; the game's menu stays hidden and is driven by clicks ----------
+const menu = document.createElement("div");
+menu.id = "pc-menu";
+menu.innerHTML = `
+  <img class="logo" src="assets/logo_title.png" alt="Crimson Client">
+  <div class="card">
+    <div class="who"><input class="nm" type="text" maxlength="24" spellcheck="false" autocomplete="off"><button class="sw" type="button" title="Color"></button></div>
+    <button class="b big" data-go="multi"><span class="ico">⚔️</span><span class="t"></span></button>
+    <button class="b mid" data-go="single"><span class="ico">🗡️</span><span class="t"></span></button>
+    <button class="b" data-go="settings"><span class="ico">⚙️</span><span class="t"></span></button>
+  </div>
+  <div class="foot"></div>`;
+const mcss = document.createElement("style");
+mcss.textContent = `
+body > .pc-gone { display: none !important; }
+#pc-menu { position: fixed; inset: 0; z-index: 2; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 30px;
+  font-family: Lexend, "Trebuchet MS", sans-serif; pointer-events: none; padding-bottom: 3vh; }
+#pc-menu > * { pointer-events: auto; }
+#pc-menu .logo { width: min(640px, 62vw); height: auto; pointer-events: none; filter: drop-shadow(0 10px 30px rgba(179,18,46,.35)); animation: pcLogoIn .6s cubic-bezier(.2,.8,.2,1); }
+#pc-menu .card { position: relative; width: min(400px, 86vw); display: flex; flex-direction: column; gap: 12px; padding: 24px; border-radius: 22px;
+  background: linear-gradient(180deg, rgba(36,10,18,.82), rgba(18,6,11,.9)); border: 1px solid rgba(224,71,95,.28);
+  box-shadow: 0 30px 80px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.06); animation: pcLogoIn .5s cubic-bezier(.2,.8,.2,1); }
+#pc-menu .card::before { content: ""; position: absolute; left: 22px; right: 22px; top: 0; height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, #E0475F, transparent); }
+#pc-menu .who { display: flex; gap: 10px; margin-bottom: 4px; }
+#pc-menu .nm { flex: 1; min-width: 0; height: 50px; box-sizing: border-box; padding: 0 14px; text-align: center; font: 500 17px Lexend, sans-serif; color: #fbecee;
+  background: rgba(10,3,6,.55); border: 1px solid rgba(224,71,95,.35); border-radius: 12px; outline: none; }
+#pc-menu .nm:focus { border-color: #E0475F; box-shadow: 0 0 0 3px rgba(224,71,95,.18); }
+#pc-menu .sw { width: 50px; height: 50px; border-radius: 12px; cursor: pointer; border: 2px solid rgba(255,255,255,.25); box-shadow: inset 0 0 0 2px rgba(0,0,0,.25); }
+#pc-menu .b { display: flex; align-items: center; justify-content: center; gap: 10px; height: 46px; cursor: pointer; font: 500 15px Lexend, sans-serif; color: #fbecee;
+  background: linear-gradient(180deg, rgba(48,14,24,.95), rgba(24,8,14,.97)); border: 1px solid rgba(179,18,46,.55); border-radius: 12px;
+  box-shadow: 0 4px 14px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.06); transition: transform .12s, box-shadow .12s, border-color .12s; }
+#pc-menu .b:hover { transform: translateY(-1px); border-color: #E0475F; box-shadow: 0 8px 22px rgba(0,0,0,.5), 0 0 18px rgba(179,18,46,.3); }
+#pc-menu .b .ico { font-size: 1.2em; line-height: 1; }
+#pc-menu .b.big { height: 72px; font-size: 20px; font-weight: 600; letter-spacing: .05em; color: #fff; background: linear-gradient(180deg, #E0475F, #8E0E24); border-color: #F28A9A; }
+#pc-menu .b.mid { height: 54px; font-size: 16px; }
+#pc-menu .foot { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 13px; color: #c9b3b8; text-shadow: 0 1px 3px rgba(0,0,0,.8); }
+#pc-menu .more { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center; }
+#pc-menu .more span { opacity: .8; margin-right: 2px; }
+#pc-menu .foot a { color: #fbe3e6; text-decoration: none; padding: 4px 12px; border-radius: 999px; font-weight: 500; background: rgba(36,10,18,.7); border: 1px solid rgba(224,71,95,.35); }
+#pc-menu .foot a:hover { background: rgba(140,16,40,.85); border-color: #E0475F; }
+#pc-menu .meta { font-size: 12px; opacity: .7; }
+`;
+const nm = menu.querySelector(".nm"), sw = menu.querySelector(".sw");
+const ROLES = ["multi", "single", "account", "gamemenu", "swatch", "settings", "lobby"];
+let game = {};                                    // role -> the game's (hidden) element
+function pushName() {
+    const gi = game.name;
+    if (!gi) return;
+    gi.value = nm.value;
+    for (const t of ["input", "change", "keyup"]) gi.dispatchEvent(new Event(t, { bubbles: true }));
+}
+nm.addEventListener("input", pushName);
+nm.addEventListener("blur", pushName);
+nm.addEventListener("keydown", e => { if (e.key === "Enter") { pushName(); nm.blur(); } });
+sw.onclick = () => game.swatch?.click();
+menu.querySelectorAll(".b").forEach(b => b.onclick = () => {
+    pushName();
+    const target = game[b.dataset.go];
+    if (b.dataset.go === "settings") {              // settings grows out of this button
+        const win = document.querySelector(".window.settings"), r = b.getBoundingClientRect();
+        if (win) {
+            const w = Math.min(1180, innerWidth * 0.96), h = Math.min(680, innerHeight * 0.92);
+            win.style.setProperty("--pc-ox", (r.left + r.width / 2 - (innerWidth - w) / 2) + "px");
+            win.style.setProperty("--pc-oy", (r.top + r.height / 2 - (innerHeight - h) / 2) + "px");
+        }
+    }
+    target?.click();
+});
+
 function tick() {
     attach();
+    if (!mcss.isConnected) document.head.appendChild(mcss);
+    if (!menu.isConnected) document.body.appendChild(menu);
     decoratePages();
-    // clan box (bottom-left rotating "Top Clan" panel)
+    for (const el of [card, logo, foot, links, dash]) el.style.display = "none";
+    // the game's main-menu elements: clan box, name input, the 7 buttons — hidden for good
     document.querySelectorAll("body > div.fx-box").forEach(div => {
-        if (div.querySelector("canvas") && CLAN_LABELS.some(l => div.textContent.includes(l))) div.classList.add("pc-hidden");
+        if (div.querySelector("canvas") && CLAN_LABELS.some(l => div.textContent.includes(l))) div.classList.add("pc-gone");
     });
     const buttons = [...document.querySelectorAll("body > button.fx-box")];
-    buttons.forEach(b => {
-        const t = b.innerText.trim();
-        b.classList.toggle("pc-swatch", t === "");
-        b.classList.toggle("pc-primary", b.dataset.pcRole === "multi");
-    });
-    // main page = name, color, Multiplayer, Single player, Settings (everything else lives in Settings)
-    // identify the game's menu buttons by their order (works in every language):
-    // Multiplayer, Custom Scenario, My Account, Game Menu, color swatch, Settings, Custom lobby
-    const ROLES = ["multi", "single", "account", "gamemenu", "swatch", "settings", "lobby"];
     if (buttons.length >= 7 && !buttons.some(b => b.dataset.pcRole)) buttons.slice(0, 7).forEach((b, i) => b.dataset.pcRole = ROLES[i]);
-    const role = r => buttons.find(b => b.dataset.pcRole === r);
-    const multi = role("multi"), single = role("single"), settingsBtn = role("settings");
-    for (const b of buttons) if (/^(account|gamemenu|lobby)$/.test(b.dataset.pcRole || "")) b.classList.add("pc-hidden");
-    dash.style.display = "none";
-    const name = document.querySelector("body > input.fx-box");
-    const swatch = role("swatch") || buttons.find(b => b.classList.contains("pc-swatch"));
-    const inMenu = (getVar("gameState") ?? 0) === 0 && name && name.offsetParent !== null && !document.querySelector("div.fx-page");
-    for (const el of [card, dim, logo, foot]) el.style.display = inMenu ? (el === foot ? "flex" : "block") : "none";
-    links.style.display = "none";
-    document.getElementById("canvasA")?.classList.toggle("pc-ken", !!inMenu);
-    if (!inMenu || !multi || !single || !settingsBtn) return;
-    const label = (b, ico, text) => {
-        if (b.dataset.pcLabel === text) return;
-        b.dataset.pcLabel = text;
-        b.innerHTML = `<span class="pc-mico">${ico}</span><span>${text}</span>`;
-    };
-    label(multi, "⚔️", gameWord(411, "Multiplayer"));
-    label(single, "🗡️", word("single"));
-    label(settingsBtn, "⚙️", gameWord(396, "Settings"));
-    multi.classList.add("pc-big");
-    single.classList.add("pc-mid");
-
-    // geometry (CSS px), everything centred
-    const vw = innerWidth, vh = innerHeight;
-    const W = Math.round(Math.max(300, Math.min(400, vw * 0.3)));
-    const pad = 24, nameH = 50, multiH = 72, singleH = 54, setH = 46;
-    const cardH = pad + nameH + 16 + multiH + 12 + singleH + 12 + setH + pad;
-    const logoW = Math.round(Math.min(640, vw * 0.62)), logoH = Math.round(logoW / 8.64);
-    const footH = 52, total = logoH + 34 + cardH + 22 + footH;
-    const top0 = Math.max(16, Math.round((vh - total) / 2 - vh * 0.02));
-    Object.assign(logo.style, { left: Math.round((vw - logoW) / 2) + "px", top: top0 + "px", width: logoW + "px" });
-    const cardW = W + 2 * pad, cardL = Math.round((vw - cardW) / 2), cardT = top0 + logoH + 34;
-    Object.assign(card.style, { left: cardL + "px", top: cardT + "px", width: cardW + "px", height: cardH + "px" });
-    const x0 = cardL + pad;
-    let y = cardT + pad;
-    Object.assign(name.style, { left: x0 + "px", top: y + "px", width: (W - nameH - 10) + "px", height: nameH + "px" });
-    if (swatch) Object.assign(swatch.style, { left: (x0 + W - nameH) + "px", top: y + "px", width: nameH + "px", height: nameH + "px" });
-    y += nameH + 16;
-    const place = (b, h) => { Object.assign(b.style, { left: x0 + "px", top: y + "px", width: W + "px", height: h + "px" }); y += h + 12; };
-    place(multi, multiH); place(single, singleH); place(settingsBtn, setH);
-    if (foot.dataset.lang !== lang() || foot.dataset.wins !== String(window.__fx?.wins?.count ?? 0)) {
-        foot.dataset.lang = lang();
-        foot.dataset.wins = String(window.__fx?.wins?.count ?? 0);
-        foot.innerHTML = `<div class="pc-more"><span>${word("more")}</span>` + LINKS.map(([t, u]) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`).join("") + `</div>`
-            + `<div class="pc-meta">🏆 ${foot.dataset.wins} · Crimson Client</div>`;
+    game = {};
+    for (const b of buttons) if (b.dataset.pcRole) { game[b.dataset.pcRole] = b; b.classList.add("pc-gone"); }
+    game.name = document.querySelector("body > input.fx-box");
+    game.name?.classList.add("pc-gone");
+    const inMenu = (getVar("gameState") ?? 0) === 0 && !!game.name && !!game.multi && !document.querySelector("div.fx-page");
+    menu.style.display = inMenu ? "flex" : "none";
+    dim.style.display = inMenu ? "block" : "none";
+    document.getElementById("canvasA")?.classList.toggle("pc-ken", inMenu);
+    document.body.classList.add("pc-ready");
+    if (!inMenu) return;
+    if (document.activeElement !== nm && nm.value !== game.name.value) nm.value = game.name.value;
+    if (game.swatch) sw.style.background = getComputedStyle(game.swatch).backgroundColor;
+    const set = (k, txt) => { const t = menu.querySelector(`[data-go="${k}"] .t`); if (t.textContent !== txt) t.textContent = txt; };
+    set("multi", gameWord(411, "Multiplayer")); set("single", word("single")); set("settings", gameWord(396, "Settings"));
+    const wins = String(window.__fx?.wins?.count ?? 0), foot2 = menu.querySelector(".foot");
+    if (foot2.dataset.k !== lang() + wins) {
+        foot2.dataset.k = lang() + wins;
+        foot2.innerHTML = `<div class="more"><span>${word("more")}</span>` + LINKS.map(([t, u]) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`).join("") + `</div>`
+            + `<div class="meta">🏆 ${wins} · Crimson Client</div>`;
     }
-    Object.assign(foot.style, { left: 0, width: vw + "px", top: (cardT + cardH + 22) + "px" });
 }
-setInterval(() => { try { tick(); } catch (e) { console.error("[crimson menu]", e); } }, 250);
+const safeTick = () => { try { tick(); } catch (e) { console.error("[crimson menu]", e); document.body.classList.add("pc-ready"); } };
+setInterval(safeTick, 250);
+new MutationObserver(safeTick).observe(document.body, { childList: true });   // hide the game's menu the moment it appears
+setTimeout(() => document.body.classList.add("pc-ready"), 4000);
 
 
 // open an entry of the game's own "Game Menu" page (used by the Settings > Game menu tab)
 const GM_ORDER = ["My Account", "Leaderboards", "Logs", "Clan Charts", "Replay", "Gold Transfer", "Propaganda", "Join Lobby 2", "Settings",
     "Account Recovery", "Links", "Game Version", "Delete Data", "Privacy Settings"];
 export function openGameMenuItem(label) {
-    const all = [...document.querySelectorAll("body > button.fx-box")];
+    const all = [...document.querySelectorAll("body > button")];
     const gm = all.find(b => b.dataset.pcRole === "gamemenu") || all.find(b => /Game Menu/i.test(b.innerText));
     if (!gm) return;
     gm.click();
