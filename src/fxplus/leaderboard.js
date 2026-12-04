@@ -32,7 +32,7 @@ const css = `
 `;
 document.head.appendChild(Object.assign(document.createElement("style"), { textContent: css }));
 const box = Object.assign(document.createElement("div"), { id: "pc-lb" });
-box.innerHTML = `<div class="hd"><b>Leaderboard</b><div class="tabs"><button data-f="all" class="on">All</button><button data-f="humans">Humans</button><button data-f="teams" class="tm">Teams</button></div></div><div class="rows"></div>`;
+box.innerHTML = `<div class="hd"><b>Leaderboard</b><div class="tabs"><button data-f="all" class="on">All</button><button data-f="humans">Humans</button></div></div><div class="rows"></div>`;
 let filter = "all";
 // click a row: flash that player's land on the map
 box.addEventListener("click", e => {
@@ -103,9 +103,7 @@ setInterval(() => {
         box.style.display = on ? "block" : "none";
         if (!on) return;
         const me = C.me(), land = C.lands(), bal = C.balances();
-        box.querySelector(".tm").style.display = C.isTeamGame() ? "" : "none";
-        if (filter === "teams" && !C.isTeamGame()) filter = "all";
-        if (filter === "teams") { renderTeams(me, land, bal); return; }
+
         let ids = C.alivePlayers();
         if (filter === "humans") ids = ids.filter(p => !C.isBot(p) || p === me);
         ids.sort((a, b) => land[b] - land[a]);

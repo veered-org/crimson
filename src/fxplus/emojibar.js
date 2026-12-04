@@ -73,8 +73,10 @@ setInterval(() => {
         if (!show) { bar.style.display = "none"; return; }
         const s = window.__fx?.hoveringTooltip?.canvasPixelScale || window.devicePixelRatio || 1;
         const gap = getUIGap();
-        const codes = (window.__fx.settings?.customQuickEmojisEnabled && window.__fx.settings.customQuickEmojis?.length === 9)
-            ? window.__fx.settings.customQuickEmojis.map(e => Number(e?.code ?? e)).filter(n => Number.isFinite(n)) : window.__fxQuickEmojis();
+        let codes = (window.__fx.settings?.customQuickEmojisEnabled && window.__fx.settings.customQuickEmojis?.length)
+            ? window.__fx.settings.customQuickEmojis.map(e => Number(e?.code ?? e?.sL ?? e)).filter(n => Number.isFinite(n)) : [];
+        if (codes.length < 3) codes = (window.__fxQuickEmojis() || []).map(Number).filter(n => Number.isFinite(n));
+        codes = codes.slice(0, 9);
         render(codes);
         const lb = document.getElementById("pc-lb");
         if (lb && lb.style.display !== "none") {
