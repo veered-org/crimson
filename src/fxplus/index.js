@@ -1,5 +1,6 @@
 // FX Plus entry
 import "./gfx.js";
+import "./uiscale.js";
 import "./menu.js";
 import "./controls.js";
 import "./hotkeys.js";

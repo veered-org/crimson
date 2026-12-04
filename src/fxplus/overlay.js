@@ -413,7 +413,8 @@ function render() {
         const txt = "🎯 Best target" + (G?.bestTargetPct ? " · " + G.bestTargetPct + "%" : "");
         if (tag.textContent !== txt) tag.textContent = txt;
         tag.style.display = x > 0 && y > 0 && x < innerWidth && y < innerHeight ? "block" : "none";
-        tag.style.left = x + "px"; tag.style.top = y + "px";
+        const zz = window.__crimsonZoom?.() || 1;
+        tag.style.left = x / zz + "px"; tag.style.top = y / zz + "px";
         tagShown = true;
     }
 

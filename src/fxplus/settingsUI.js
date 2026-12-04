@@ -12,6 +12,8 @@ const css = `
   border: 1px solid rgba(179,18,46,.5) !important; border-radius: 14px !important; box-shadow: 0 24px 70px rgba(0,0,0,.6); }
 .window.settings.pc-settings { animation: pcExpand .34s cubic-bezier(.2,.9,.25,1); transform-origin: var(--pc-ox, 50%) var(--pc-oy, 50%); }
 @keyframes pcExpand { from { opacity: 0; transform: translate(-50%, -50%) scale(.2); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+.pc-settings .pc-x { all: unset; position: absolute; top: 10px; right: 14px; width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; cursor: pointer; font: 400 26px Lexend, sans-serif; color: #d9c3c7; border-radius: 10px; }
+.pc-settings .pc-x:hover { background: rgba(179,18,46,.45); color: #fff; }
 .pc-settings > h1 { font-size: 18px !important; margin: 0 0 10px !important; color: #E0475F; font-weight: 600; letter-spacing: .04em; }
 .pc-settings .pc-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 170px 1fr; gap: 14px; }
 .pc-settings .pc-tabs { display: flex; flex-direction: column; gap: 2px; overflow: auto; border-right: 1px solid rgba(179,18,46,.25); padding-right: 12px; }
@@ -206,6 +208,21 @@ function build() {
             l.append(prefLabels[k] + " ", inp, mark);
             pendant.nodes.push(l);
         }
+        if (title === "Interface") {
+            const l = document.createElement("label");
+            l.append("Panel size ");
+            const sel = document.createElement("select");
+            for (const [v, t] of [["small", "Small"], ["normal", "Normal"], ["large", "Large"], ["xlarge", "Extra large"]]) sel.append(Object.assign(document.createElement("option"), { value: v, textContent: t, selected: (prefs.uiSize || "normal") === v }));
+            sel.onchange = () => setPref("uiSize", sel.value);
+            l.append(sel);
+            pendant.nodes.push(l);
+            const g = document.createElement("label");
+            g.className = "checkbox";
+            const gi = Object.assign(document.createElement("input"), { type: "checkbox", checked: localStorage.getItem("crimson_bigui") !== "0" });
+            gi.onchange = () => localStorage.setItem("crimson_bigui", gi.checked ? "1" : "0");
+            g.append("Large game text (next reload) ", gi, Object.assign(document.createElement("span"), { className: "checkmark" }));
+            pendant.nodes.push(g);
+        }
         if (title === "Alerts") {
             const l = document.createElement("label");
             l.append("Pop-up alerts ");
@@ -275,6 +292,18 @@ function build() {
     body.append(tabs, panes);
     box.replaceWith(body);
     win.querySelector("h1").textContent = "Settings";
+    // obvious ways out: ✕ in the corner and ← Back in the footer
+    const close = () => window.__fx?.WindowManager?.closeWindow("settings");
+    const x = Object.assign(document.createElement("button"), { type: "button", className: "pc-x", title: "Close", textContent: "×" });
+    x.onclick = close;
+    win.appendChild(x);
+    const foot = win.querySelector("footer");
+    if (foot) {
+        const back = Object.assign(document.createElement("button"), { type: "button", textContent: "← Back" });
+        back.style.marginRight = "auto";
+        back.onclick = close;
+        foot.prepend(back);
+    }
     return true;
 }
 

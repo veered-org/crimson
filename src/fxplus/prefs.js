@@ -4,7 +4,7 @@ const defaults = {
     enabled: true, borderPressure: true, emptyLand: true, spawnRating: true, badges: true,
     hud: true, sounds: true, alertsOnMap: true, smoothMap: true, relief: true, vignette: true, hqMap: true, bestTarget: true, expandKey: "g", expandSmart: true, expandOnPayout: true,
     attackKey: "b", arrows: true, alertLevel: "important",
-    uiMenu: true, uiLeaderboard: true, uiBar: true, uiMsgs: true, uiEmojiBar: true,
+    uiSize: "normal", uiMenu: true, uiLeaderboard: true, uiBar: true, uiMsgs: true, uiEmojiBar: true,
 };
 export const prefs = Object.assign({}, defaults, (() => { try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch { return {}; } })());
 export function setPref(k, v) { prefs[k] = v; localStorage.setItem(KEY, JSON.stringify(prefs)); }

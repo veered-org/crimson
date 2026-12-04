@@ -79,7 +79,8 @@ setInterval(() => {
         const lb = document.getElementById("pc-lb");
         if (lb && lb.style.display !== "none") {
             const r = lb.getBoundingClientRect();
-            Object.assign(bar.style, { display: "grid", left: r.left + "px", top: (r.bottom + 8) + "px", width: r.width + "px" });
+            const z = window.__crimsonZoom?.() || 1;
+            Object.assign(bar.style, { display: "grid", left: r.left / z + "px", top: (r.bottom + 8) / z + "px", width: r.width / z + "px" });
         } else Object.assign(bar.style, { display: "grid", left: gap / s + "px", top: (gap + (window.__fxLbH || window.__fxLbW * 1.105) + gap * 0.6) / s + "px", width: window.__fxLbW / s + "px" });
     } catch (e) { console.error("[crimson emojibar]", e); }
 }, 300);

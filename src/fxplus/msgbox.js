@@ -36,8 +36,9 @@ setInterval(() => {
         if (!on) { box.style.display = "none"; return; }
         const hud = document.getElementById("fxp-hud");
         const top = hud && hud.style.display !== "none" ? hud.getBoundingClientRect().bottom + 8 : 10;
-        box.style.top = top + "px";
-        box.style.maxHeight = (innerHeight - top - 10) + "px";
+        const z = window.__crimsonZoom?.() || 1;
+        box.style.top = top / z + "px";
+        box.style.maxHeight = (innerHeight - top - 10) / z + "px";
         box.style.display = list.length ? "flex" : "none";
         const items = list.slice(0, 12).map(m => ({ t: shorten(m.pb), c: m.aAg, hover: m.id === 50 || /^Player: /.test(m.pb || "") }));
         const key = items.map(i => i.t + i.c).join("|");
