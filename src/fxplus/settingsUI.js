@@ -4,7 +4,7 @@ import { SUGGESTED_START, countryCode, flagEmoji } from "./controls.js";
 import { buildKeyEditor } from "./keyEditor.js";
 
 const css = `
-.window.settings.pc-settings { width: min(1180px, 96vw) !important; height: min(680px, 92vh) !important; max-height: none !important;
+.window.settings.pc-settings { width: min(1800px, 96vw) !important; height: min(1100px, 92vh) !important; max-height: none !important;
   top: 50% !important; left: 50% !important; transform: translate(-50%, -50%); margin: 0 !important;
   display: flex; flex-direction: column; padding: 14px 18px !important; box-sizing: border-box;
   font: 13px/1.35 Lexend, "Trebuchet MS", sans-serif !important; color: #f3e6e8;
@@ -14,6 +14,7 @@ const css = `
 @keyframes pcExpand { from { opacity: 0; transform: translate(-50%, -50%) scale(.2); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
 .pc-settings .pc-x { all: unset; position: absolute; top: 10px; right: 14px; width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; cursor: pointer; font: 400 26px Lexend, sans-serif; color: #d9c3c7; border-radius: 10px; }
 .pc-settings .pc-x:hover { background: rgba(179,18,46,.45); color: #fff; }
+.pc-settings > h1, .pc-settings > .pc-body, .pc-settings > footer, .pc-settings > .pc-x { zoom: var(--pc-zoom, 1); }
 .pc-settings > h1 { font-size: 18px !important; margin: 0 0 10px !important; color: #E0475F; font-weight: 600; letter-spacing: .04em; }
 .pc-settings .pc-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 170px 1fr; gap: 14px; }
 .pc-settings .pc-tabs { display: flex; flex-direction: column; gap: 2px; overflow: auto; border-right: 1px solid rgba(179,18,46,.25); padding-right: 12px; }
@@ -314,7 +315,7 @@ document.addEventListener("pointerdown", e => {
     const win = document.querySelector(".window.settings");
     if (!win) return;
     const r = b.getBoundingClientRect();
-    const w = Math.min(1180, innerWidth * 0.96), h = Math.min(680, innerHeight * 0.92);
+    const w = Math.min(1800, innerWidth * 0.96), h = Math.min(1100, innerHeight * 0.92);
     win.style.setProperty("--pc-ox", (r.left + r.width / 2 - (innerWidth - w) / 2) + "px");
     win.style.setProperty("--pc-oy", (r.top + r.height / 2 - (innerHeight - h) / 2) + "px");
 }, true);

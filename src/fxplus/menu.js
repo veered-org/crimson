@@ -228,7 +228,7 @@ menu.querySelectorAll(".b").forEach(b => b.onclick = () => {
     if (b.dataset.go === "settings") {              // settings grows out of this button
         const win = document.querySelector(".window.settings"), r = b.getBoundingClientRect();
         if (win) {
-            const w = Math.min(1180, innerWidth * 0.96), h = Math.min(680, innerHeight * 0.92);
+            const w = Math.min(1800, innerWidth * 0.96), h = Math.min(1100, innerHeight * 0.92);
             win.style.setProperty("--pc-ox", (r.left + r.width / 2 - (innerWidth - w) / 2) + "px");
             win.style.setProperty("--pc-oy", (r.top + r.height / 2 - (innerHeight - h) / 2) + "px");
         }
