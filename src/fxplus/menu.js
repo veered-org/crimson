@@ -177,7 +177,7 @@ menu.innerHTML = `
   <div class="foot"></div>`;
 const mcss = document.createElement("style");
 mcss.textContent = `
-body > .pc-gone { display: none !important; }
+body > .pc-gone, body > button.fx-box.pc-gone:not(.pc-keep), body > input.fx-box.pc-gone:not(.pc-keep), body > div.fx-box.pc-gone:not(.pc-keep) { display: none !important; }
 #pc-menu { position: fixed; inset: 0; z-index: 2; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 30px;
   font-family: Lexend, "Trebuchet MS", sans-serif; pointer-events: none; padding-bottom: 3vh; }
 #pc-menu > * { pointer-events: auto; }
