@@ -265,7 +265,18 @@ function tick() {
     for (const b of buttons) if (b.dataset.pcRole && b.isConnected) { game[b.dataset.pcRole] = b; b.classList.toggle("pc-gone", own); }
     game.name = document.querySelector("body > input.fx-box");
     game.name?.classList.toggle("pc-gone", own);
-    const inMenu = own && (getVar("gameState") ?? 0) === 0 && !!game.name && !!game.multi && !document.querySelector("div.fx-page");
+    const atMenu = own && (getVar("gameState") ?? 0) === 0 && !document.querySelector("div.fx-page");
+    if (atMenu) {
+        // any menu button the game (re)creates is hidden here — ours are the only ones you see
+        for (const b of buttons) b.classList.add("pc-gone");
+        document.querySelectorAll("body > input.fx-box").forEach(i => i.classList.add("pc-gone"));
+        if (!game.multi) { const mw = gameWord(411, "Multiplayer"); game.multi = buttons.find(b => b.innerText.includes(mw)); }
+        if (!game.name) game.name = document.querySelector("body > input.fx-box");
+    } else {
+        // outside the main menu, only the known menu buttons stay hidden
+        for (const b of buttons) if (!b.dataset.pcRole) b.classList.remove("pc-gone");
+    }
+    const inMenu = atMenu && !!game.name && !!game.multi;
     menu.style.display = inMenu ? "flex" : "none";
     document.body.classList.toggle("pc-main", own && (getVar("gameState") ?? 0) === 0 && !document.querySelector("div.fx-page"));
     dim.style.display = inMenu ? "block" : "none";

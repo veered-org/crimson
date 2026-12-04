@@ -74,7 +74,7 @@ setInterval(() => {
         const s = window.__fx?.hoveringTooltip?.canvasPixelScale || window.devicePixelRatio || 1;
         const gap = getUIGap();
         const codes = (window.__fx.settings?.customQuickEmojisEnabled && window.__fx.settings.customQuickEmojis?.length === 9)
-            ? window.__fx.settings.customQuickEmojis.map(Number) : window.__fxQuickEmojis();
+            ? window.__fx.settings.customQuickEmojis.map(e => Number(e?.code ?? e)).filter(n => Number.isFinite(n)) : window.__fxQuickEmojis();
         render(codes);
         const lb = document.getElementById("pc-lb");
         if (lb && lb.style.display !== "none") {
