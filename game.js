@@ -1,5 +1,5 @@
 window.__fxHooks = ["view", "pixels", "income", "attacks", "borders", "gfx", "noStoreLinks", "noWatermark", "hqBackground", "expand", "leaderboard", "hideLeaderboard", "teamColors", "pie", "attackBoxesY", "attackData", "attackBoxes", "emojis",
-	"emojiPicker", "hideBalance", "hideStats", "messages", "peace", "peaceVotes", "hideBar"
+	"targetSignal", "emojiPicker", "hideBalance", "hideStats", "messages", "peace", "peaceVotes", "hideBar"
 ];
 window.__fxPeace = {
 	state: function() {
@@ -21,6 +21,10 @@ window.__fxPeace = {
 		}
 		return !1
 	}
+};
+window.__fxSendTarget = function(r, t) {
+	r = r.slice(0, 16);
+	return b6.a9r(1, r, !0) ? (bB.h7.se(r, t), !0) : !1
 };
 window.__fxSendEmoji = function(c) {
 	bB.iD.sK(c)
