@@ -148,7 +148,7 @@ function build() {
         controls.nodes.unshift(box2);
         // expand hotkey
         const ek = Object.assign(document.createElement("div"), { className: "pc-key" });
-        ek.append(Object.assign(document.createElement("b"), { textContent: "Expand into empty land" }), " key ");
+        ek.append(Object.assign(document.createElement("b"), { textContent: "Expand (no empty land: attack target)" }), " key ");
         const keyIn = Object.assign(document.createElement("input"), { type: "text", readOnly: true, value: (prefs.expandKey || "").toUpperCase(), placeholder: "none" });
         keyIn.style.width = "60px"; keyIn.style.textAlign = "center";
         keyIn.title = "Click, then press a key (Backspace = no key)";

@@ -1,4 +1,5 @@
-// Crimson hotkeys: one key press = one "expand into empty land" order (default G).
+// Crimson hotkeys: G = expand into empty land; with no empty land next to you, attack the best target instead.
+// B is left to the game (boat).
 import * as C from "./core.js";
 import tracker from "./tracker.js";
 import { prefs } from "./prefs.js";
@@ -14,13 +15,13 @@ function flash(text, ok) {
     flashT = setTimeout(() => delete el.dataset.flash, 1500);
 }
 
-export function expandNow() {
+export function expandNow(quiet) {
     if (!C.inGame() || C.isReplay() || C.isSpawnPhase() || !C.alive(C.me()) || !window.__fxExpand) return false;
     const G = tracker.current();
     if (prefs.expandSmart && G?.expand?.pct && window.__fx?.keybindFunctions?.setAbsolute)
         window.__fx.keybindFunctions.setAbsolute(G.expand.pct / 100);
     const ok = window.__fxExpand(C.me());
-    flash(ok ? `Expanding${prefs.expandSmart && G?.expand?.pct ? " with " + G.expand.pct + "%" : ""}` : "No empty land next to you", ok);
+    if (ok || !quiet) flash(ok ? `Expanding${prefs.expandSmart && G?.expand?.pct ? " with " + G.expand.pct + "%" : ""}` : "No empty land next to you", ok);
     return ok;
 }
 
@@ -46,16 +47,28 @@ function onBestTick(action, waitText) {
 }
 export const expandOnPayout = () => onBestTick(expandNow, "Expanding on next payout…");
 
-// attack the highlighted best target (recommended %, same tick timing as the expand key)
-export function attackBestTarget() {
+// attack the highlighted best target (recommended %)
+function attackNow() {
     const G = tracker.current(), t = G?.bestTarget;
-    if (t == null || !window.__fxAttack || !C.inGame() || C.isReplay() || !C.alive(C.me())) return false;
-    onBestTick(() => {
-        if (prefs.expandSmart && G.bestTargetPct && window.__fx?.keybindFunctions?.setAbsolute) window.__fx.keybindFunctions.setAbsolute(G.bestTargetPct / 100);
-        window.__fxAttack(t);
-        flash(`Attacking ${C.nameOf(t)}`, true);
-    }, "Attacking on next payout…");
+    if (t == null || !window.__fxAttack || !C.inGame() || C.isReplay() || !C.alive(C.me()) || !C.alive(t)) return false;
+    if (prefs.expandSmart && G.bestTargetPct && window.__fx?.keybindFunctions?.setAbsolute) window.__fx.keybindFunctions.setAbsolute(G.bestTargetPct / 100);
+    window.__fxAttack(t);
+    flash(`Attacking ${C.nameOf(t)}`, true);
     return true;
+}
+// same tick timing as the expand key
+export function attackBestTarget() {
+    const t = tracker.current()?.bestTarget;
+    if (t == null || !window.__fxAttack || !C.inGame() || C.isReplay() || !C.alive(C.me())) return false;
+    onBestTick(attackNow, "Attacking on next payout…");
+    return true;
+}
+// the G key: always expand first; nothing to expand into → attack the best target
+export function expandOrAttack() {
+    onBestTick(() => {
+        if (expandNow(true)) return;
+        if (!attackNow()) flash("No empty land, no target", false);
+    }, tracker.current()?.expand ? "Expanding on next payout…" : "Attacking on next payout…");
 }
 window.__crimsonAttackBest = attackBestTarget;
 
@@ -77,7 +90,7 @@ document.addEventListener("keydown", e => {
     if (e.key.toLowerCase() !== prefs.expandKey.toLowerCase()) return;
     if (!C.inGame()) return;
     e.preventDefault(); e.stopPropagation();
-    expandOnPayout();
+    expandOrAttack();
 }, true);
 
 window.__crimsonExpand = expandNow;

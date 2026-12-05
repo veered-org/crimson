@@ -18,7 +18,7 @@ setInterval(() => {
     shown = true;
     const k = x => `<kbd>${(x || "").toUpperCase()}</kbd>`;
     box.innerHTML = `<button title="Close">×</button><b>Crimson tips</b><br>`
-        + `${k(prefs.expandKey)} expand into empty land · ${k(prefs.attackKey)} attack the gold-outlined best target · hold ${k("v")} strength view<br>`
+        + `${k(prefs.expandKey)} expand into empty land, or attack the gold-outlined best target when there is none · hold ${k("v")} strength view<br>`
         + `Click a leaderboard name to find that player · ${k("?")} all your keys`;
     if (!box.isConnected) document.body.appendChild(box);
     box.style.display = "block";
