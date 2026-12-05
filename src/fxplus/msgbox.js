@@ -49,9 +49,10 @@ setInterval(() => {
         box.style.display = "flex";
         const items = [], keys = new Set();
         for (const m of list.slice(0, 12)) {
-            const hover = m.id === 50 || /^Player: /.test(m.pb || "");
+            const hover = m.id === 50 || /^(Player: |Outside$|Water$|Mountains$|Neutral Land$|Contest$)/.test(String(m.pb || "").trim());
             const t = shorten(m.pb);
-            const k = hover ? "\u0000hover" : t;          // hover info updates in place
+            // hover info and counters ("3 players left the game") update in place instead of popping in again
+            const k = hover ? "\u0000hover" : t.replace(/\d[\d.,kKmMbB\u202f\u00a0 ]*/g, "#");
             if (!t || keys.has(k)) continue;              // skip duplicates
             keys.add(k);
             items.push({ k, t, c: m.aAg, hover });
@@ -64,14 +65,14 @@ setInterval(() => {
             let d = nodes.get(i.k);
             if (!d) {
                 d = document.createElement("div");
-                const fresh = i.hover ? false : now - (seen.get(i.t) || 0) > 10000;
+                const fresh = i.hover ? false : now - (seen.get(i.k) || 0) > 10000;
                 d.className = "m" + (i.hover ? " hover" : "") + (fresh ? " new" : "");
                 nodes.set(i.k, d);
             }
             if (d.textContent !== i.t) d.textContent = i.t;
             d.style.color = i.c && !/^#?0{3,6}$|rgb\(0, ?0, ?0\)/.test(i.c) ? i.c : "";
             if (box.children[idx] !== d) box.insertBefore(d, box.children[idx] || null);
-            if (!i.hover) seen.set(i.t, now);
+            if (!i.hover) seen.set(i.k, now);
         });
         if (seen.size > 200) for (const [t, at] of seen) if (now - at > 60000) seen.delete(t);
     } catch (e) { console.error("[crimson msgs]", e); }
