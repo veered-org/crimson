@@ -182,7 +182,22 @@ function build() {
             if (k === null) return;
             setPref("attackKey", k); akIn.value = k.toUpperCase();
         });
-        ak.append(akIn, Object.assign(document.createElement("span"), { textContent: "Also: click the gold “Target” tag", style: "color:#c9b3b8;font-size:12px" }));
+        ak.append(akIn);
+        // your flag (first quick emoji)
+        const fl = Object.assign(document.createElement("div"), { className: "pc-key" });
+        fl.append(Object.assign(document.createElement("b"), { textContent: "Your flag" }), " ");
+        const flIn = Object.assign(document.createElement("input"), { type: "text", maxLength: 2, value: (prefs.flag || "").toUpperCase(), placeholder: "IL" });
+        flIn.style.width = "48px"; flIn.style.textAlign = "center"; flIn.title = "Two-letter country code (IL, US, GB…)";
+        const flShow = Object.assign(document.createElement("span"), { textContent: flagEmoji(countryCode()) });
+        flShow.style.fontSize = "18px"; flShow.style.marginLeft = "6px";
+        flIn.addEventListener("keydown", e => e.stopPropagation());
+        flIn.addEventListener("input", () => {
+            const v = flIn.value.toUpperCase().replace(/[^A-Z]/g, "");
+            flIn.value = v;
+            if (v.length === 2) { setPref("flag", v); flShow.textContent = flagEmoji(v); }
+        });
+        fl.append(flIn, flShow);
+        controls.nodes.splice(1, 0, fl);
         controls.nodes.splice(1, 0, ak);
         controls.nodes.splice(1, 0, ek);
         // friendlier key editor replaces the FX table (same settings array, saved instantly)

@@ -4,7 +4,7 @@ const defaults = {
     enabled: true, borderPressure: true, emptyLand: true, spawnRating: true, badges: true,
     hud: true, sounds: true, alertsOnMap: true, smoothMap: true, relief: true, vignette: true, hqMap: true, bestTarget: true, expandKey: "e", expandSmart: true, expandOnPayout: true,
     attackKey: "", arrows: true, alertLevel: "important",
-    uiSize: "normal", uiMenu: true, uiLeaderboard: true, uiBar: true, uiMsgs: true, uiEmojiBar: true, uiPie: true, uiAttacks: true, teamColors: true,
+    uiSize: "normal", uiMenu: true, uiLeaderboard: true, uiBar: true, uiMsgs: true, uiEmojiBar: true, flag: "IL", uiPie: true, uiAttacks: true, teamColors: true,
 };
 export const prefs = Object.assign({}, defaults, (() => { try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch { return {}; } })());
 // 12-05: B goes back to the game (boat); G now expands or attacks

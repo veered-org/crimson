@@ -26,6 +26,8 @@ const TZ_COUNTRY = {
 
 /** two-letter country code for where you are (time zone first, then browser language) */
 export function countryCode() {
+    const f = (window.__fx?.plus?.prefs?.flag || "").toUpperCase();
+    if (/^[A-Z]{2}$/.test(f)) return f;                 // your chosen flag (Settings → Controls)
     let tz = "";
     try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch { }
     if (TZ_COUNTRY[tz]) return TZ_COUNTRY[tz];
