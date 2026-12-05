@@ -1,5 +1,5 @@
-window.__fxHooks = ["view", "pixels", "income", "attacks", "borders", "gfx", "noStoreLinks", "noWatermark", "hqBackground", "expand", "leaderboard", "hideLeaderboard", "pie", "attackBoxes", "emojis", "hideBalance", "hideStats", "messages", "peace",
-	"hideBar"
+window.__fxHooks = ["view", "pixels", "income", "attacks", "borders", "gfx", "noStoreLinks", "noWatermark", "hqBackground", "expand", "leaderboard", "hideLeaderboard", "teamColors", "pie", "attackBoxes", "emojis", "hideBalance", "hideStats",
+	"messages", "peace", "hideBar"
 ];
 window.__fxPeace = {
 	state: function() {
@@ -7381,14 +7381,15 @@ function cc() {
 			for (var aG3 = bj.aG3, aNj = ad.aNj, aNk = ad.aNk, aNl = ad.aNl, aC = aE.fi - 1; 0 <= aC; aC--) {
 				var ev = aG3[aC],
 					m4 = bO.gC((aNi[ev][3] + 1) * az.random(), az.value(100));
-				aNj[aC] = aNh[ev][0] + m4 * aNi[ev][0], aNk[aC] = aNh[ev][1] + m4 * aNi[ev][1], aNl[aC] = aNh[ev][2] + m4 * aNi[ev][2]
+				aNj[aC] = aNh[ev][0] + m4 * aNi[ev][0], aNk[aC] = aNh[ev][1] + m4 * aNi[ev][1], aNl[aC] = aNh[ev][2] + m4 * aNi[ev][2];
+				window.__fxTeamRGB && window.__fxTeamRGB(ev, m4, aC, ad)
 			} else 0 === aE.data.colorsType ? aE.data.selectableColor ? (aO1(0, aE.l9), aO2(aE.l9, aE.fi)) : aO2(0, aE.fi) : aO1(0, aE.fi);
 		! function() {
 			var aC, fo, aNj = ad.aNj,
 				aNk = ad.aNk,
 				aNl = ad.aNl;
-			for (aC = aE.fi - 1; 0 <= aC; aC--) fo = bO.gC(aNj[aC] + aNk[aC] + aNl[aC], 3), aNj[aC] += aO8(fo - aNj[aC], 2), aNk[aC] += aO8(fo - aNk[aC], 2), aNl[aC] += aO8(fo - aNl[aC], 2), aNj[aC] -= aNj[aC] % 4, aNk[aC] -= aNk[aC] % 4, aNl[
-				aC] -= aNl[aC] % 4
+			for (aC = aE.fi - 1; 0 <= aC; aC--) fo = bO.gC(aNj[aC] + aNk[aC] + aNl[aC], 3), aNj[aC] += aO8(fo - aNj[aC], aE.il && window.__fxTeamOn ? 1e9 : 2), aNk[aC] += aO8(fo - aNk[aC], aE.il && window.__fxTeamOn ? 1e9 : 2), aNl[aC] += aO8(
+				fo - aNl[aC], aE.il && window.__fxTeamOn ? 1e9 : 2), aNj[aC] -= aNj[aC] % 4, aNk[aC] -= aNk[aC] % 4, aNl[aC] -= aNl[aC] % 4
 		}(),
 		function() {
 			for (var fl = aE.fi, aNj = ad.aNj, aNk = ad.aNk, aNl = ad.aNl, aNm = ad.aNm, aC = 0; aC < fl; aC++) aNj[aC] += aC >> 7, aNk[aC] += aC >> 5 & 3, aNl[aC] += aC >> 3 & 3, aNm[aC] = 7 & aC
@@ -7408,7 +7409,7 @@ function cc() {
 						g5 = aNl[aC];
 					688 <= eT + wC + g5 ? (aNq[aC] = eT - 88, aNr[aC] = wC - 88, aNs[aC] = g5 - 88) : (aNq[aC] = Math.min(eT + 88, 252 + (3 & eT)), aNr[aC] = Math.min(wC + 88, 252 + (3 & wC)), aNs[aC] = Math.min(g5 + 88, 252 + (3 & g5)))
 				}
-			}()
+			}(), aE.il && window.__fxTeamEdge && window.__fxTeamEdge(ad)
 	}, this.aC9 = function(player) {
 		var h = bR.gK;
 		return h[0] = this.aNj[player], h[1] = this.aNk[player], h[2] = this.aNl[player], h
@@ -12423,6 +12424,9 @@ function dV() {
 			n: aE.a1G,
 			color: function(t) {
 				return bj.adx[bj.lW[t]]
+			},
+			cidx: function(t) {
+				return bj.lW[t]
 			},
 			team: function(p) {
 				return bj.fj[p]
