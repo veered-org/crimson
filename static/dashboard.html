@@ -275,9 +275,9 @@ function renderLive() {
   $("k-rank-sub").textContent = `${s.alive} alive · ${fmt(m.land)} px`;
   $("k-bal").textContent = fmt(m.bal);
   $("k-bal-sub").textContent = `density ${(m.den || 0).toFixed(1)} · max ${fmt(m.hard)}`;
-  $("k-timer").textContent = m.capped ? "AT CAP" : (isFinite(m.secondsToCap) ? fmtTime(m.secondsToCap) : "–");
+  $("k-timer").textContent = m.capped ? (m.hard > 0 && m.fill * m.soft >= m.hard * 0.995 ? "AT CAP" : "PAST PEAK") : (isFinite(m.secondsToCap) ? fmtTime(m.secondsToCap) : "–");
   $("k-timer").style.color = m.capped ? "var(--warning)" : "";
-  $("k-timer-sub").textContent = `${((m.rate || 0) / 100).toFixed(2)}% / 10 ticks · cap ${fmt(m.soft)}`;
+  $("k-timer-sub").textContent = `${((m.rate || 0) / 100).toFixed(2)}% / 10 ticks · peak ${fmt(m.soft)}${m.hard ? " · cap " + fmt(m.hard) : ""}`;
   $("k-fill").style.width = Math.min(100, (m.fill || 0) * 100) + "%";
   $("k-fill").style.background = m.capped ? "var(--warning)" : "var(--s1)";
   const ex = s.expand;
@@ -349,7 +349,7 @@ function renderStats() {
       <div class="card"><h2>Games</h2><div class="hero">${all.n}</div><div class="sub">${all.w} wins</div></div>
       <div class="card"><h2>Win rate</h2><div class="hero">${(all.rate * 100).toFixed(0)}%</div><div class="sub">last 20: ${(last20.rate * 100).toFixed(0)}%</div></div>
       <div class="card"><h2>Avg place</h2><div class="hero">${all.place.toFixed(1)}</div><div class="sub">last 20: ${last20.place.toFixed(1)}</div></div>
-      <div class="card"><h2>Idle at cap</h2><div class="hero">${fmtTime(all.idle)}</div><div class="sub">per game · last 20: ${fmtTime(last20.idle)}</div></div>
+      <div class="card"><h2>Idle past peak</h2><div class="hero">${fmtTime(all.idle)}</div><div class="sub">per game · last 20: ${fmtTime(last20.idle)}</div></div>
     </div>
     <div class="grid g2" style="margin-top:12px">
       <div class="card"><h2>By mode</h2>${tbl(group("mode"), "Mode")}</div>

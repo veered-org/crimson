@@ -207,7 +207,9 @@ function updateHud() {
     const t = G.timer;
     $("fxp-rate").textContent = (t.rate / 100).toFixed(2) + "%";
     $("fxp-fill").style.width = Math.min(100, t.fill * 100).toFixed(1) + "%";
-    $("fxp-cap").innerHTML = t.capped ? `<span class="warn">At cap</span>` : `Cap in ${isFinite(t.secondsToCap) ? C.fmtTime(t.secondsToCap) : "–"}`;
+    // 100% of the soft cap = peak interest (it falls above); the real cap is the hard cap (150%)
+    const atHard = t.hard > 0 && t.fill * t.soft >= t.hard * 0.995;
+    $("fxp-cap").innerHTML = atHard ? `<span class="warn">At cap (150%)</span>` : t.capped ? `<span class="warn">Interest falling</span>` : `Peak in ${isFinite(t.secondsToCap) ? C.fmtTime(t.secondsToCap) : "–"}`;
     const gain = window.__fxInc?.().gain?.() ?? 0;
     $("fxp-income").textContent = "+" + C.fmt(gain);
     $("fxp-players").textContent = String(C.alivePlayers().length);

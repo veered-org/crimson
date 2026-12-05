@@ -168,7 +168,7 @@ function build() {
         op.className = "checkbox";
         const opIn = Object.assign(document.createElement("input"), { type: "checkbox", checked: !!prefs.expandOnPayout });
         opIn.onchange = () => setPref("expandOnPayout", opIn.checked);
-        op.title = "Below the interest cap it waits for the tick after the payout; above the cap it sends at once";
+        op.title = "Below peak interest it waits for the tick after the payout; past the peak it sends at once";
         op.append("Best tick", opIn, Object.assign(document.createElement("span"), { className: "checkmark" }));
         ek.append(op);
         // attack-best-target key

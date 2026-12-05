@@ -40,7 +40,8 @@ function newGame() {
         myLastAttackAt: -1e9, myDeathAt: null,
         feed: [], alerts: [], alertCooldown: new Map(),
         recs: [], neighbors: [], emptyLand: null, timer: null,
-        coach: { idleCap: 0, idleSpans: [], unusedLand: 0, losses: [], overcommits: [] },
+        coach: { idleCap: 0, idleSpans: [], unusedLand: 0, losses: [], overcommits: [], joint: [] },
+        hits: [], jointUntil: -1,
         spawnSeen: false,
     };
     G.aliveCount = C.alivePlayers().length;
@@ -71,6 +72,17 @@ function onAttack(attacker, troops, target) {
     if (target < G.n) { G.lastAttacker[target] = attacker; G.lastAttackAt[target] = t; }
     if (attacker === me) G.myLastAttackAt = t;
     const neutral = target >= G.n;
+    // joining forces: you and a teammate hitting the same enemy within 15 s (usually a good move)
+    if (!neutral && C.allied(attacker, me) && !C.allied(target, me) && !G.replay) {
+        G.hits = G.hits.filter(h => t - h.t < 15);
+        const partner = G.hits.find(h => h.target === target && (attacker === me ? h.a !== me : h.a === me));
+        G.hits.push({ a: attacker, target, t });
+        if (partner) {
+            const ally = attacker === me ? partner.a : attacker, j = G.coach.joint, last = j[j.length - 1];
+            G.jointUntil = t + 20;
+            if (!last || last.target !== G.names[target] || t - last.t > 20) j.push({ t, target: G.names[target], ally: G.names[ally] });
+        }
+    }
     if (target === me && !C.allied(attacker, me)) {
         (G.incoming ||= []).push({ a: attacker, troops, at: performance.now() });
         if (G.incoming.length > 20) G.incoming.shift();
@@ -198,7 +210,8 @@ function buildRecommendations() {
     }
 
     // interest
-    if (bal >= soft) recs.push({ level: "go", text: `Troops are at the interest cap (${Math.round(fill * 100)}%). Spend them: interest stops growing above ${C.fmt(soft)}.` });
+    if (bal >= hard && hard > 0) recs.push({ level: "go", text: `Troops are at the cap (150%, ${C.fmt(hard)}): they can't grow any more. Spend them.` });
+    else if (bal >= soft) recs.push({ level: "go", text: `Past peak interest (${Math.round(fill * 100)}%): interest falls above ${C.fmt(soft)}; the cap is ${C.fmt(hard)} (150%). Spend them.` });
 
     // attack target
     if (!nextToMe && hostile.length) {
@@ -211,7 +224,7 @@ function buildRecommendations() {
             const pct = Math.min(100, Math.max(10, Math.round(100 * Math.min(spare, best.bal * 1.3 + best.border * best.den * 0.2) / Math.max(bal, 1))));
             recs.push({ level: "go", text: `Best target: ${best.name}: ${best.den.toFixed(1)} troops/px vs your ${myDen.toFixed(1)}, ${C.fmt(best.border)} px of border. Try ~${pct}%.` });
         } else if (best) {
-            recs.push({ level: "wait", text: `Every neighbor is too strong to attack right now. Hold, and let interest work (${isFinite(t2cap) ? C.fmtTime(t2cap) + " to cap" : "growing"}).` });
+            recs.push({ level: "wait", text: `Every neighbor is too strong to attack right now. Hold, and let interest work (${isFinite(t2cap) ? C.fmtTime(t2cap) + " to peak interest" : "growing"}).` });
         }
     }
 
@@ -328,7 +341,7 @@ function sample() {
                 const by = G.lastAttacker[me];
                 if (!lastLoss || t - lastLoss.t > 10) c.losses.push({ t, lost, pct: lost / s10.land[me], by: by >= 0 ? G.names[by] : "?" });
             }
-            if (attacking && G.neighbors.length) {
+            if (attacking && G.neighbors.length && t > G.jointUntil) {   // not while joining forces with a teammate
                 const threat = G.neighbors.filter(x => !x.ally).sort((a, b) => b.bal - a.bal)[0];
                 const lastO = c.overcommits[c.overcommits.length - 1];
                 if (threat && threat.bal > Math.max(500, 0.3 * C.softCap(me)) && bal[me] < threat.bal * 0.25 && (!lastO || t - lastO.t > 20))
@@ -367,12 +380,16 @@ function finishGame(reason) {
     const c = G.coach, notes = [];
     if (c.idleCap >= 10) {
         const longest = c.idleSpans.reduce((m, s) => (s.end - s.start > m.end - m.start ? s : m), { start: 0, end: 0 });
-        notes.push({ level: "warn", t: longest.start, text: `You sat at the interest cap for ${C.fmtTime(c.idleCap)} in total; the longest stretch was ${C.fmtTime(longest.start)}–${C.fmtTime(longest.end)}. Those troops stopped earning interest.` });
+        notes.push({ level: "warn", t: longest.start, text: `You sat past peak interest for ${C.fmtTime(c.idleCap)} in total; the longest stretch was ${C.fmtTime(longest.start)}–${C.fmtTime(longest.end)}. Interest falls past that point, so those troops earned less.` });
     }
     if (c.unusedLand >= 8) notes.push({ level: "warn", text: `Empty land next to you went unclaimed for ${C.fmtTime(c.unusedLand)} while you had spare troops. Expand sooner: empty land costs only ${C.NEUTRAL_COST} troops per px.` });
     c.losses.forEach(l => notes.push({ level: "high", t: l.t, text: `${C.fmtTime(l.t)}: you lost ${Math.round(l.pct * 100)}% of your land (${C.fmt(l.lost)} px) to ${l.by}.` }));
     c.overcommits.forEach(o => notes.push({ level: "mid", t: o.t, text: `${C.fmtTime(o.t)}: an attack left you with ${C.fmt(o.left)} troops while ${o.who} had ${C.fmt(o.theirs)} next to you.` }));
     if (!notes.length) notes.push({ level: "go", text: "No major mistakes found: troops kept working and land held." });
+    if (c.joint.length) {
+        const e = c.joint[0];
+        notes.push({ level: "go", t: e.t, text: `You joined forces with teammates ${c.joint.length === 1 ? "once" : c.joint.length + " times"} (first: with ${e.ally} on ${e.target} at ${C.fmtTime(e.t)}). Hitting the same enemy together is usually a strong move.` });
+    }
 
     // compact series for charts: me + top 5 by peak land
     const top = [...Array(n).keys()].filter(p => p !== me && G.peakLand[p] > 0).sort((a, b) => G.peakLand[b] - G.peakLand[a]).slice(0, 5);
