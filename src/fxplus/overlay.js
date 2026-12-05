@@ -456,6 +456,65 @@ document.head.appendChild(Object.assign(document.createElement("style"), { textC
 #pc-bt-tag:hover { background: #c4122e; transform: translate(-50%, -50%) scale(1.06); }` }));
 let tagShown = false, lastPos = 0, posKey = "";
 
+// where attacker a meets defender b: a point on a's border touching b (or the closest point when only water lies between), and the push direction
+const fronts = new Map();
+function front(a, b) {
+    const key = a + ":" + b, c = fronts.get(key), now = performance.now();
+    if (c && now - c.t < 600) return c.v;
+    const v = C.view(), d = C.pixels(), bd = C.borders(a), cb = centroid(b), ca = centroid(a);
+    let r = null;
+    if (v && d && bd.length && cb) {
+        const W = v.w, off = [-4 * W, 4, 4 * W, -4], step = Math.max(1, Math.floor(bd.length / 6000));
+        const pts = [];
+        for (let i = 0; i < bd.length; i += step) {
+            const fP = bd[i];
+            for (let k = 0; k < 4; k++) { const q = fP + off[k]; if (C.isOwned(d, q) && C.ownerOf(d, q) === b) { pts.push(fP >> 2); break; } }
+        }
+        let sx, sy;
+        if (pts.length) {
+            let mx = 0, my = 0;
+            for (const q of pts) { mx += q % W; my += (q / W) | 0; }
+            mx /= pts.length; my /= pts.length;
+            let best = pts[0], bd2 = Infinity;
+            for (const q of pts) { const dd = (q % W - mx) ** 2 + (((q / W) | 0) - my) ** 2; if (dd < bd2) { bd2 = dd; best = q; } }
+            sx = best % W; sy = (best / W) | 0;
+        } else {                                   // not touching (boat / across water): a's border point closest to b
+            let bd2 = Infinity;
+            for (let i = 0; i < bd.length; i += step) { const q = bd[i] >> 2, dd = (q % W - cb.x) ** 2 + (((q / W) | 0) - cb.y) ** 2; if (dd < bd2) { bd2 = dd; sx = q % W; sy = (q / W) | 0; } }
+        }
+        let dx = cb.x - sx, dy = cb.y - sy;
+        if (Math.hypot(dx, dy) < 2 && ca) { dx = sx - ca.x; dy = sy - ca.y; }
+        const L = Math.hypot(dx, dy) || 1;
+        r = { x: sx, y: sy, dx: dx / L, dy: dy / L };
+    }
+    fronts.set(key, { v: r, t: now });
+    if (fronts.size > 200) fronts.clear();
+    return r;
+}
+function drawArrow(f, w, rgb, alpha, lbl, bg, now) {
+    const v = C.view();
+    if (!v) return;
+    const sx = f.x * v.s - v.ox + v.s / 2, sy = f.y * v.s - v.oy + v.s / 2;
+    const back = 24 + 2 * w, fwd = 50 + 4 * w;
+    const x1 = sx - f.dx * back, y1 = sy - f.dy * back, x2 = sx + f.dx * fwd, y2 = sy + f.dy * fwd;
+    const h = 10 + 1.6 * w, ex = x2 - f.dx * h * 0.6, ey = y2 - f.dy * h * 0.6;
+    ctx.lineCap = "round";
+    ctx.strokeStyle = `rgba(0,0,0,${0.45 * alpha})`; ctx.lineWidth = w + 3;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(ex, ey); ctx.stroke();
+    ctx.strokeStyle = `rgba(${rgb},${0.9 * alpha})`; ctx.lineWidth = w; ctx.setLineDash([Math.max(10, 2.5 * w), Math.max(6, 1.2 * w)]); ctx.lineDashOffset = -now / 40;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(ex, ey); ctx.stroke(); ctx.setLineDash([]); ctx.lineCap = "butt";
+    const ang = Math.atan2(f.dy, f.dx), spread = 0.55;
+    ctx.fillStyle = `rgba(${rgb},${alpha})`;
+    ctx.beginPath(); ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - Math.cos(ang - spread) * h * 1.6, y2 - Math.sin(ang - spread) * h * 1.6);
+    ctx.lineTo(x2 - Math.cos(ang + spread) * h * 1.6, y2 - Math.sin(ang + spread) * h * 1.6); ctx.fill();
+    const fs = Math.round(11 * (window.devicePixelRatio || 1));
+    ctx.font = `bold ${fs}px Lexend, Trebuchet MS`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    const tw = ctx.measureText(lbl).width + 12, lx = x1 - f.dx * (tw / 2 + 4), ly = y1 - f.dy * (fs + 4);
+    pill(lx - tw / 2, ly - fs * .8, tw, fs * 1.6, `rgba(${bg},${0.9 * alpha})`);
+    ctx.fillStyle = `rgba(255,255,255,${alpha})`; ctx.fillText(lbl, lx, ly + 1);
+}
+
 function render() {
     requestAnimationFrame(render);
     if (!tag.isConnected) document.body.appendChild(tag);
@@ -572,55 +631,24 @@ function render() {
         ctx.beginPath(); ctx.arc(x, y, r * 0.55, 0, 7); ctx.stroke();
     }
 
-    // your attacks: gold arrow from you to each target while the attack runs
-    const AD = window.__fxAtkData;
-    if (AD && prefs.arrows !== false && C.alive(C.me())) {
-        const me = C.me(), myC = centroid(me), now = performance.now(), n = AD.count(me) || 0;
-        for (let i = 0; i < n && myC; i++) {
+    // attack arrows: start on the attacker's side of the shared front and point into the defender;
+    // thickness grows with the size of the attack (vs your troops)
+    if (prefs.arrows !== false && C.alive(C.me())) {
+        const me = C.me(), now = performance.now(), dpr = window.devicePixelRatio || 1;
+        const myBal = Math.max(1, C.balances()?.[me] || 1);
+        const width = tr => Math.max(2, Math.min(18, 2 + 14 * Math.sqrt(tr / Math.max(myBal, tr)))) * Math.min(1.5, dpr);
+        const AD = window.__fxAtkData, n = AD?.count(me) || 0;
+        for (let i = 0; i < n; i++) {
             const t = AD.target(me, i), tr = AD.troops(me, i);
             if (t == null || t === me || !C.alive(t)) continue;           // empty land: no arrow
-            const tc = centroid(t);
-            if (!tc) continue;
-            const x1 = X(myC.x), y1 = Y(myC.y), x2 = X(tc.x), y2 = Y(tc.y), dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1;
-            const ex = x2 - dx / L * 14, ey = y2 - dy / L * 14;
-            ctx.strokeStyle = "rgba(255,211,92,.85)"; ctx.lineWidth = 4; ctx.setLineDash([10, 6]); ctx.lineDashOffset = -now / 40;
-            ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(ex, ey); ctx.stroke(); ctx.setLineDash([]);
-            const ang = Math.atan2(dy, dx), h = 16;
-            ctx.fillStyle = "#ffd35c";
-            ctx.beginPath(); ctx.moveTo(ex + Math.cos(ang) * h * .6, ey + Math.sin(ang) * h * .6);
-            ctx.lineTo(ex - Math.cos(ang - .5) * h, ey - Math.sin(ang - .5) * h); ctx.lineTo(ex - Math.cos(ang + .5) * h, ey - Math.sin(ang + .5) * h); ctx.fill();
-            const fs = Math.round(12 * (window.devicePixelRatio || 1));
-            ctx.font = `bold ${fs}px Lexend, Trebuchet MS`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-            const lbl = "➜ " + C.fmt(tr), w = ctx.measureText(lbl).width + 14;
-            pill((x1 + x2) / 2 - w / 2, (y1 + y2) / 2 - fs * .8, w, fs * 1.6, "rgba(110,80,10,.9)");
-            ctx.fillStyle = "#fff"; ctx.fillText(lbl, (x1 + x2) / 2, (y1 + y2) / 2 + 1);
+            const f = front(me, t);
+            if (f) drawArrow(f, width(tr), "255,211,92", 1, "➜ " + C.fmt(tr), "110,80,10", now);
         }
-    }
-
-    // incoming attacks: red arrow from the attacker to you for 4 s
-    const inc = tracker.current()?.incoming;
-    if (inc && inc.length && prefs.arrows !== false) {
-        const now = performance.now(), me = C.me();
-        const myC = centroid(me);
-        for (const a of inc) {
+        for (const a of tracker.current()?.incoming || []) {
             const age = (now - a.at) / 4000;
-            if (age > 1 || !myC) continue;
-            const ac = centroid(a.a);
-            if (!ac) continue;
-            const x1 = X(ac.x), y1 = Y(ac.y), x2 = X(myC.x), y2 = Y(myC.y);
-            const alpha = 1 - age, dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1;
-            const ex = x2 - dx / L * 14, ey = y2 - dy / L * 14;
-            ctx.strokeStyle = `rgba(255,60,50,${0.85 * alpha})`; ctx.lineWidth = 4; ctx.setLineDash([10, 6]); ctx.lineDashOffset = -now / 40;
-            ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(ex, ey); ctx.stroke(); ctx.setLineDash([]);
-            const ang = Math.atan2(dy, dx), h = 16;
-            ctx.fillStyle = `rgba(255,60,50,${alpha})`;
-            ctx.beginPath(); ctx.moveTo(ex + Math.cos(ang) * h * .6, ey + Math.sin(ang) * h * .6);
-            ctx.lineTo(ex - Math.cos(ang - .5) * h, ey - Math.sin(ang - .5) * h); ctx.lineTo(ex - Math.cos(ang + .5) * h, ey - Math.sin(ang + .5) * h); ctx.fill();
-            const fs = Math.round(12 * (window.devicePixelRatio || 1));
-            ctx.font = `bold ${fs}px Lexend, Trebuchet MS`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-            const lbl = "⚔ " + C.fmt(a.troops), w = ctx.measureText(lbl).width + 14;
-            pill((x1 + x2) / 2 - w / 2, (y1 + y2) / 2 - fs * .8, w, fs * 1.6, `rgba(120,10,20,${0.9 * alpha})`);
-            ctx.fillStyle = `rgba(255,255,255,${alpha})`; ctx.fillText(lbl, (x1 + x2) / 2, (y1 + y2) / 2 + 1);
+            if (age > 1 || !C.alive(a.a)) continue;
+            const f = front(a.a, me);
+            if (f) drawArrow(f, width(a.troops), "255,60,50", 1 - age, "⚔ " + C.fmt(a.troops), "120,10,20", now);
         }
     }
 

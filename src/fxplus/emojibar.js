@@ -1,6 +1,7 @@
 // Crimson emoji bar: your 19 most-used emojis (learned from what you send) in two tight rows under the leaderboard (one click = send).
 import * as C from "./core.js";
 import { getUIGap } from "../gameInterface.js";
+import { countryCode } from "./controls.js";
 
 window.__fxLbScale = 0.78;   // smaller leaderboard
 
@@ -65,7 +66,9 @@ function seed() {
     const list = Object.keys(scores).map(Number).sort((a, b) => scores[b] - scores[a]);
     const base = q.emojiBaseCode ?? 676;
     for (let i = 0; list.length < N && i < (q.emojiList?.length || 0); i++) if (!list.includes(base + i)) list.push(base + i);
-    return list.slice(0, N);
+    // your location's flag always comes first
+    const cc = countryCode(), flag = (cc.charCodeAt(0) - 65) * 26 + (cc.charCodeAt(1) - 65);
+    return [flag, ...list.filter(c => c !== flag)].slice(0, N);
 }
 window.__fxEmojiFirst = () => { try { return seed(); } catch { return null; } };
 window.__fxEmojiUsed = use;
