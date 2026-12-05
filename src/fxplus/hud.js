@@ -218,7 +218,7 @@ function updateHud() {
     if (peace) pb.textContent = peace === 2 ? "🕊️ Vote peace" : "🕊️ Peace";
     const tb = $("fxp-target"), bt = G.bestTarget;
     tb.style.display = bt != null && C.alive(bt) ? "block" : "none";
-    if (bt != null) tb.textContent = `🎯 ${C.nameOf(bt)}${G.bestTargetPct ? " · " + G.bestTargetPct + "%" : ""}${prefs.attackKey ? " · " + prefs.attackKey.toUpperCase() : ""}`;
+    if (bt != null) tb.textContent = `🎯 ${C.nameOf(bt)}${prefs.attackKey ? " · " + prefs.attackKey.toUpperCase() : ""}`;
     if (el.dataset.flash) { /* keep the hotkey feedback visible */ }
     else if (!ex) { const ok = bt != null && C.alive(bt); el.className = "xp " + (ok ? "go" : "info"); el.textContent = ok && key ? `${key} to attack target` : "No empty land"; }
     else if (ex.now) { el.className = "xp go"; el.textContent = key ? `${key} to expand now` : "Expand now"; }

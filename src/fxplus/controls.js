@@ -11,7 +11,7 @@ export const SUGGESTED_KEYBINDS = [
     { key: "4", type: "absolute", value: 0.75 },
     { key: "5", type: "absolute", value: 1 },
     { key: "q", type: "relative", value: 0.5 },
-    { key: "e", type: "relative", value: 2 },
+    { key: "w", type: "relative", value: 2 },
 ];
 export const SUGGESTED_START = 9;
 const SUGGESTED_EMOJIS = ["👍", "🤝", "😂", "😡", "🙏", "👋", "❤️", "💀"];
@@ -72,6 +72,23 @@ if (!localStorage.getItem("crimson_controls_v2")) {
             clearInterval(t);
             if (applySuggested(false)) { localStorage.setItem("crimson_controls_v2", "1"); if (location.hostname === "veered-org.github.io") location.reload(); }
         }
+    }, 500);
+}
+
+// 12-05: E became the expand / attack key, so the ×2 keybind moves from E to W (next to Q ×0.5)
+if (!localStorage.getItem("crimson_keys_v3")) {
+    let tries = 0;
+    const t = setInterval(() => {
+        const s = window.__fx?.settings;
+        if (!s && ++tries < 60) return;
+        clearInterval(t);
+        if (s && Array.isArray(s.attackPercentageKeybinds)) {
+            const list = s.attackPercentageKeybinds, hasW = list.some(k => String(k.key).toLowerCase() === "w");
+            for (let i = list.length - 1; i >= 0; i--)
+                if (String(list[i].key).toLowerCase() === "e") { if (hasW) list.splice(i, 1); else list[i].key = "w"; }
+            localStorage.setItem("fx_settings", JSON.stringify(s));
+        }
+        localStorage.setItem("crimson_keys_v3", "1");
     }, 500);
 }
 

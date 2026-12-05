@@ -170,7 +170,7 @@ function build() {
         opIn.onchange = () => setPref("expandOnPayout", opIn.checked);
         op.title = "Below the interest cap it waits for the tick after the payout; above the cap it sends at once";
         op.append("Best tick", opIn, Object.assign(document.createElement("span"), { className: "checkmark" }));
-        ek.append(sm, op);
+        ek.append(op);
         // attack-best-target key
         const ak = Object.assign(document.createElement("div"), { className: "pc-key" });
         ak.append(Object.assign(document.createElement("b"), { textContent: "Attack best target" }), " key ");

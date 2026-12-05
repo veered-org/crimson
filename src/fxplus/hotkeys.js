@@ -1,5 +1,5 @@
-// Crimson hotkeys: G = expand into empty land; with no empty land next to you, attack the best target instead.
-// B is left to the game (boat).
+// Crimson hotkey (default E): expand into empty land; with no empty land next to you, attack the best target instead.
+// It never changes your attack %. B is left to the game (boat).
 import * as C from "./core.js";
 import tracker from "./tracker.js";
 import { prefs } from "./prefs.js";
@@ -17,11 +17,8 @@ function flash(text, ok) {
 
 export function expandNow(quiet) {
     if (!C.inGame() || C.isReplay() || C.isSpawnPhase() || !C.alive(C.me()) || !window.__fxExpand) return false;
-    const G = tracker.current();
-    if (prefs.expandSmart && G?.expand?.pct && window.__fx?.keybindFunctions?.setAbsolute)
-        window.__fx.keybindFunctions.setAbsolute(G.expand.pct / 100);
     const ok = window.__fxExpand(C.me());
-    if (ok || !quiet) flash(ok ? `Expanding${prefs.expandSmart && G?.expand?.pct ? " with " + G.expand.pct + "%" : ""}` : "No empty land next to you", ok);
+    if (ok || !quiet) flash(ok ? "Expanding" : "No empty land next to you", ok);
     return ok;
 }
 
@@ -51,7 +48,6 @@ export const expandOnPayout = () => onBestTick(expandNow, "Expanding on next pay
 function attackNow() {
     const G = tracker.current(), t = G?.bestTarget;
     if (t == null || !window.__fxAttack || !C.inGame() || C.isReplay() || !C.alive(C.me()) || !C.alive(t)) return false;
-    if (prefs.expandSmart && G.bestTargetPct && window.__fx?.keybindFunctions?.setAbsolute) window.__fx.keybindFunctions.setAbsolute(G.bestTargetPct / 100);
     window.__fxAttack(t);
     flash(`Attacking ${C.nameOf(t)}`, true);
     return true;
@@ -63,7 +59,7 @@ export function attackBestTarget() {
     onBestTick(attackNow, "Attacking on next payout…");
     return true;
 }
-// the G key: always expand first; nothing to expand into → attack the best target
+// the expand key: always expand first; nothing to expand into → attack the best target
 export function expandOrAttack() {
     onBestTick(() => {
         if (expandNow(true)) return;

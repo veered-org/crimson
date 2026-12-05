@@ -462,7 +462,7 @@ function render() {
         const k = cv.clientWidth ? cv.width / cv.clientWidth : 1;
         const x = X(target.cx) / k, y = Y(target.cy) / k - 18;
         const G = tracker.current();
-        const txt = "🎯 Target" + (G?.bestTargetPct ? " · " + G.bestTargetPct + "%" : "");
+        const txt = "🎯 Target";
         if (tag.textContent !== txt) tag.textContent = txt;
         tag.style.display = x > 0 && y > 0 && x < innerWidth && y < innerHeight ? "block" : "none";
         const zz = window.__crimsonZoom?.() || 1;
