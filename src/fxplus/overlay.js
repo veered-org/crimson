@@ -42,29 +42,15 @@ function neighborsOf(t) {
     const me = C.me();
     return [...seen].filter(([o]) => o !== me && !C.isBot(o) && C.alive(o)).sort((x, y) => y[1] - x[1]).map(([o]) => o);
 }
-// T / Alt+click on an enemy: each human around them gets a private 💥 plus an arrow pointing from them to the target. The target gets nothing.
-let pingBusy = false;
+// T / Alt+click on an enemy: the game's own target signal (🎯 "attack X") goes to every human around them. The target gets nothing.
 function pingAt(cx, cy) {
-    if (pingBusy || !C.inGame() || C.isReplay() || C.isSpawnPhase() || !C.alive(C.me()) || !window.__fxSendEmojiTo) return false;
+    if (!C.inGame() || C.isReplay() || C.isSpawnPhase() || !C.alive(C.me()) || !window.__fxSendTarget) return false;
     const p = ownerAt(cx, cy), me = C.me();
     if (p < 0 || p === me || C.allied(p, me)) return false;
-    const q = window.__fx?.quickEmojis, base = q?.emojiBaseCode ?? 676, code = e => { const i = q?.emojiList?.indexOf(e) ?? -1; return i < 0 ? -1 : base + i; };
-    const boom = code("💥"), arrows = ["➡️", "⬇️", "⬅️", "⬆️"].map(code);
-    if (boom < 0) return false;
-    const tc = centroid(p), to = neighborsOf(p).slice(0, 6);
-    pings.push({ p, at: performance.now(), n: to.length }); if (pings.length > 8) pings.shift();
-    const msgs = [];
-    for (const o of to) {
-        msgs.push([boom, o]);
-        const oc = centroid(o);
-        if (tc && oc) {
-            const ang = Math.atan2(tc.y - oc.y, tc.x - oc.x), dir = ((Math.round(ang / (Math.PI / 2)) % 4) + 4) % 4;   // 0 → right, 1 ↓, 2 ←, 3 ↑
-            if (arrows[dir] >= 0) msgs.push([arrows[dir], o]);
-        }
-    }
-    pingBusy = true;
-    msgs.forEach(([c, o], k) => setTimeout(() => { try { window.__fxSendEmojiTo(c, o); } catch { } if (k === msgs.length - 1) pingBusy = false; }, k * 160));
-    if (!msgs.length) pingBusy = false;
+    const to = neighborsOf(p).slice(0, 16);
+    if (!to.length) return false;
+    const ok = window.__fxSendTarget(to, p);
+    if (ok) { pings.push({ p, at: performance.now() }); if (pings.length > 8) pings.shift(); }
     return true;
 }
 document.addEventListener("keydown", e => {

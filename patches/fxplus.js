@@ -149,6 +149,12 @@ export default (/** @type {ModUtils} */ modUtils) => {
                 `window.__fxQuickEmojis=function(){return ${list[3]}.map(function(x){return x.${list[4]}})},this.show=function($1,$2,$3){var $4;if(`);
         });
 
+        // the game's own target signal (click players, then a target): sends 🎯 "attack X" to those players only
+        tryHook("targetSignal", () => {
+            const m = modUtils.matchOne(/(\w+)\.(\w+)\(1,(\w+),!0\)&&(\w+)\.(\w+)\.(\w+)\(\3,(\w+)\)/g);
+            modUtils.replace(/^/, `window.__fxSendTarget=function(r,t){r=r.slice(0,16);return ${m[1]}.${m[2]}(1,r,!0)?(${m[4]}.${m[5]}.${m[6]}(r,t),!0):!1};`);
+        });
+
         // Emoji picker (click your own land): smaller emojis (window.__fxEmojiScale) and more on the first page (window.__fxEmojiExtra)
         tryHook("emojiPicker", () => {
             modUtils.replaceOne(/(\w+)=Math\.floor\(\((\w+\.\w+\.\w+\(\))\?\.075:\.0468\)\*(\w+\.\w+)\),(\w+)=Math\.floor\(\1\/3\)/g,
