@@ -30,10 +30,14 @@ const css = `
 #pc-lb .v { font-size: 11px; font-variant-numeric: tabular-nums; color: #d9c3c7; }
 #pc-lb .bar { grid-column: 3 / 5; height: 3px; border-radius: 2px; background: rgba(255,255,255,.08); margin-top: 1px; overflow: hidden; }
 #pc-lb .bar i { display: block; height: 100%; border-radius: 3px; }
+#pc-lb .rows { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(224,71,95,.6) transparent; }
+#pc-lb .rows::-webkit-scrollbar { width: 6px; }
+#pc-lb .rows::-webkit-scrollbar-thumb { background: rgba(224,71,95,.6); border-radius: 3px; }
+#pc-lb .rows::-webkit-scrollbar-track { background: transparent; }
 `;
 document.head.appendChild(Object.assign(document.createElement("style"), { textContent: css }));
 const box = Object.assign(document.createElement("div"), { id: "pc-lb" });
-box.innerHTML = `<div class="hd"><b>Leaderboard</b><div class="tabs"><button data-f="all" class="on">All</button><button data-f="humans">Humans</button></div></div><div class="rows"></div>`;
+box.innerHTML = `<div class="hd"><b>Leaderboard</b><div class="tabs"><button data-f="all" class="on">All</button><button data-f="humans">Humans</button></div></div><div class="rows"></div><div class="pin"></div>`;
 let filter = "all";
 // click a row: flash that player's land on the map
 box.addEventListener("click", e => {
@@ -42,6 +46,8 @@ box.addEventListener("click", e => {
     e.stopPropagation();
     window.__crimsonLocate = { p: +row.dataset.p, at: performance.now() };
 });
+// scrolling the list must not zoom the map
+box.addEventListener("wheel", e => e.stopPropagation(), { passive: true });
 box.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
     filter = b.dataset.f;
     box.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
@@ -110,20 +116,26 @@ setInterval(() => {
         let ids = C.alivePlayers();
         if (filter === "humans") ids = ids.filter(p => !C.isBot(p) || p === me);
         ids.sort((a, b) => land[b] - land[a]);
-        const N = 10, top = ids.slice(0, N), myRank = ids.indexOf(me);
-        const rows = top.map((p, i) => [p, i + 1]);
-        if (myRank >= N) rows.push([me, myRank + 1, true]);
+        // everyone (up to 150) in a list that shows 10 and scrolls; you stay pinned under it when you're below the 10th
+        const N = 10, list = ids.slice(0, 150), myRank = ids.indexOf(me);
+        const rows = list.map((p, i) => [p, i + 1]);
+        const pin = myRank >= N ? [[me, myRank + 1, true]] : [];
         const max = Math.max(1, land[ids[0]] || 1);
-        const key = rows.map(([p, r]) => p + ":" + r + ":" + land[p] + ":" + Math.round(bal[p] / 50)).join("|") + filter;
+        const key = rows.concat(pin).map(([p, r]) => p + ":" + r + ":" + land[p] + ":" + Math.round(bal[p] / 50)).join("|") + filter;
         if (key === last) return;
         last = key;
-        box.querySelector(".rows").innerHTML = rows.map(([p, r, gap]) => {
+        const row = ([p, r, gap]) => {
             const den = land[p] ? bal[p] / land[p] : 0, bot = C.isBot(p);
             const cls = ["r", p === me ? "me" : "", bot ? "bot" : "", p !== me && C.isTeamGame() && C.allied(p, me) ? "ally" : "", gap ? "gap" : ""].join(" ");
             const name = C.nameOf(p).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
             return `<div class="${cls}" data-p="${p}" title="Show on map"><span class="n">${r}</span><span class="dot" style="background:${colorOf(p)}"></span>`
                 + `<span class="nm">${name}${bot ? '<span class="tag">BOT</span>' : mark(p)}</span><span class="v">${C.fmt(land[p])}</span>`
                 + `<span></span><span></span><div class="bar"><i style="width:${(100 * land[p] / max).toFixed(1)}%;background:${health(den)}"></i></div></div>`;
-        }).join("");
+        };
+        const rowsEl = box.querySelector(".rows");
+        rowsEl.innerHTML = rows.map(row).join("");
+        box.querySelector(".pin").innerHTML = pin.map(row).join("");
+        const first = rowsEl.firstElementChild;
+        if (first) { const h = Math.ceil(first.offsetHeight * N + 1) + "px"; if (rowsEl.style.maxHeight !== h) rowsEl.style.maxHeight = h; }
     } catch (e) { console.error("[crimson lb]", e); }
 }, 250);
