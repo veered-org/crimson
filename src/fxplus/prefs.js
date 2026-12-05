@@ -4,13 +4,15 @@ const defaults = {
     enabled: true, borderPressure: true, emptyLand: true, spawnRating: true, badges: true,
     hud: true, sounds: true, alertsOnMap: true, smoothMap: true, relief: true, vignette: true, hqMap: true, bestTarget: true, expandKey: "e", expandSmart: true, expandOnPayout: true,
     attackKey: "", arrows: true, alertLevel: "important",
-    uiSize: "normal", uiMenu: true, uiLeaderboard: true, uiBar: true, uiMsgs: true, uiEmojiBar: true, flag: "IL", uiPie: true, uiAttacks: true, teamColors: true,
+    uiSize: "normal", uiMenu: true, uiLeaderboard: true, uiBar: true, uiMsgs: true, uiEmojiBar: true, flag: "", uiPie: true, uiAttacks: true, teamColors: true,
 };
 export const prefs = Object.assign({}, defaults, (() => { try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch { return {}; } })());
 // 12-05: B goes back to the game (boat); G now expands or attacks
 if (!prefs.keysV2) { if (prefs.attackKey === "b") prefs.attackKey = ""; prefs.keysV2 = 1; try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch { } }
 // 12-05: the expand / attack key moved from G to E
 if (!prefs.keysV3) { if (prefs.expandKey === "g") prefs.expandKey = "e"; prefs.keysV3 = 1; try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch { } }
+// 12-05: flag is now found from your IP address; the interim "IL" default goes back to automatic
+if (!prefs.flagV2) { if (prefs.flag === "IL") prefs.flag = ""; prefs.flagV2 = 1; try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch { } }
 export function setPref(k, v) { prefs[k] = v; localStorage.setItem(KEY, JSON.stringify(prefs)); }
 export const prefLabels = {
     borderPressure: "Border pressure", emptyLand: "Empty land", spawnRating: "Spawn rating",

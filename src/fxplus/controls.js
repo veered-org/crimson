@@ -24,10 +24,26 @@ const TZ_COUNTRY = {
     "Asia/Tokyo": "JP", "Asia/Seoul": "KR", "Asia/Shanghai": "CN", "Asia/Kolkata": "IN", "Asia/Manila": "PH",
 };
 
+// country from your IP address (looked up once a day, cached)
+const IP_KEY = "crimson_ip_country";
+function ipCountry() {
+    try { const c = JSON.parse(localStorage.getItem(IP_KEY) || "null"); return c && /^[A-Z]{2}$/.test(c.cc) ? c.cc : null; } catch { return null; }
+}
+(function lookupCountry() {
+    let c = null;
+    try { c = JSON.parse(localStorage.getItem(IP_KEY) || "null"); } catch { }
+    if (c && Date.now() - c.at < 864e5) return;
+    const save = cc => { if (/^[A-Z]{2}$/.test(cc || "")) localStorage.setItem(IP_KEY, JSON.stringify({ cc: cc.toUpperCase(), at: Date.now() })); };
+    fetch("https://api.country.is/").then(r => r.json()).then(j => save(j.country))
+        .catch(() => fetch("https://ipapi.co/country/").then(r => r.text()).then(t => save(t.trim())).catch(() => { }));
+})();
+
 /** two-letter country code for where you are (time zone first, then browser language) */
 export function countryCode() {
     const f = (window.__fx?.plus?.prefs?.flag || "").toUpperCase();
     if (/^[A-Z]{2}$/.test(f)) return f;                 // your chosen flag (Settings → Controls)
+    const ip = ipCountry();
+    if (ip) return ip;                                   // from your IP address
     let tz = "";
     try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch { }
     if (TZ_COUNTRY[tz]) return TZ_COUNTRY[tz];

@@ -186,15 +186,15 @@ function build() {
         // your flag (first quick emoji)
         const fl = Object.assign(document.createElement("div"), { className: "pc-key" });
         fl.append(Object.assign(document.createElement("b"), { textContent: "Your flag" }), " ");
-        const flIn = Object.assign(document.createElement("input"), { type: "text", maxLength: 2, value: (prefs.flag || "").toUpperCase(), placeholder: "IL" });
-        flIn.style.width = "48px"; flIn.style.textAlign = "center"; flIn.title = "Two-letter country code (IL, US, GB…)";
+        const flIn = Object.assign(document.createElement("input"), { type: "text", maxLength: 2, value: (prefs.flag || "").toUpperCase(), placeholder: "auto" });
+        flIn.style.width = "48px"; flIn.style.textAlign = "center"; flIn.title = "Empty = from your IP address. Or a two-letter country code (IL, US, GB…)";
         const flShow = Object.assign(document.createElement("span"), { textContent: flagEmoji(countryCode()) });
         flShow.style.fontSize = "18px"; flShow.style.marginLeft = "6px";
         flIn.addEventListener("keydown", e => e.stopPropagation());
         flIn.addEventListener("input", () => {
             const v = flIn.value.toUpperCase().replace(/[^A-Z]/g, "");
             flIn.value = v;
-            if (v.length === 2) { setPref("flag", v); flShow.textContent = flagEmoji(v); }
+            if (v.length === 2 || !v) { setPref("flag", v); flShow.textContent = flagEmoji(countryCode()); }
         });
         fl.append(flIn, flShow);
         controls.nodes.splice(1, 0, fl);
