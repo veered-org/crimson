@@ -110,6 +110,11 @@ export default (/** @type {ModUtils} */ modUtils) => {
                 `this.$1=function(){$2.$3&&(window.__fxPie&&!$2.$4&&window.__fxPie($5,{land:${land},n:${aE}.${a1G},color:function(t){return ${bj}.${adx}[${bj}.${lW}[t]]},cidx:function(t){return ${bj}.${lW}[t]},team:function(p){return ${bj}.${fj}[p]},x:$7.gap,bottom:${exit[1]}.${exit[2]}-$7.gap,size:$6.height,top:$8+2*$7.gap})||($2.$4?$5.drawImage($6,$7.gap,$7.gap):$5.drawImage($6,$7.gap,$8+2*$7.gap)))}`);
         });
 
+        // Attack boxes: Crimson can set where the column starts (window.__fxAtkY, canvas px); the game's clicks use the same spot
+        tryHook("attackBoxesY", () => modUtils.replaceOne(
+            /function (\w+)\((\w+)\)\{return Math\.floor\(2\*(\w+)\.gap\+\((\w+)\.(\w+)\(\)\?[^)]*?:0\)\+\4\.\w+\+\2\*\(1\.3\*(\w+)\)\)\}/g,
+            (m, f, a, bf, aV, aCg, a0y) => m.replace("{return ", `{return window.__fxAtkY!=null&&!${aV}.${aCg}()?Math.floor(window.__fxAtkY+${a}*(1.3*${a0y})):`)));
+
         // Attack boxes (top middle): Crimson draws each one in the same spot and size, so the game's buttons still line up
         tryHook("attackBoxes", () => {
             const o = modUtils.matchOne(/\{(\w+):\w+,(\w+):\w+,(\w+):\w+,(\w+):0,(\w+):!1,id:0,(\w+):!0,(\w+):!1,canvas:null,(\w+):null\}/g);

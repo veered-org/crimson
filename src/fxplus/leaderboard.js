@@ -110,7 +110,7 @@ setInterval(() => {
         let ids = C.alivePlayers();
         if (filter === "humans") ids = ids.filter(p => !C.isBot(p) || p === me);
         ids.sort((a, b) => land[b] - land[a]);
-        const N = 12, top = ids.slice(0, N), myRank = ids.indexOf(me);
+        const N = 10, top = ids.slice(0, N), myRank = ids.indexOf(me);
         const rows = top.map((p, i) => [p, i + 1]);
         if (myRank >= N) rows.push([me, myRank + 1, true]);
         const max = Math.max(1, land[ids[0]] || 1);
