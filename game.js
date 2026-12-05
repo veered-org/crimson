@@ -1,5 +1,5 @@
 window.__fxHooks = ["view", "pixels", "income", "attacks", "borders", "gfx", "noStoreLinks", "noWatermark", "hqBackground", "expand", "leaderboard", "hideLeaderboard", "teamColors", "pie", "attackBoxesY", "attackData", "attackBoxes", "emojis",
-	"hideBalance", "hideStats", "messages", "peace", "hideBar"
+	"emojiPicker", "hideBalance", "hideStats", "messages", "peace", "hideBar"
 ];
 window.__fxPeace = {
 	state: function() {
@@ -3027,16 +3027,18 @@ function a2b() {
 		})
 	}, this.show = function(mO, mP, a31) {
 		var aC;
-		if (a2l = mO, a2m = mP, a2h = a31 || 0, this.ib = !0, a2j = [], 0 === a2h)
+		if (a2l = mO, a2m = mP, a2h = a31 || 0, this.ib = !0, a2j = [], 0 === a2h) {
 			for (aC = 0; aC < 9; aC++) a2j.push(a2i[aC].sL);
-		else {
+			if (window.__fxEmojiExtra)
+				for (var fxq = ak.px.a2r; fxq < a2k.length && a2j.length < 9 + window.__fxEmojiExtra; fxq++) a2j.indexOf(a2k[fxq]) < 0 && a2j.push(a2k[fxq])
+		} else {
 			var g5 = 49 * a2h,
 				a31 = g5 - 49;
 			for (a31 >= a2k.length && (a2h = 1, a31 = 0, g5 = 49), aC = a31 = (g5 = Math.min(g5, a2k.length)) - 49; aC < g5; aC++) a2j.push(a2k[aC])
 		}
 		a2j.push(1024);
-		a31 = a2j.length, io = Math.floor((a1.a2.j1() ? .075 : .0468) * i.j2), gap = Math.floor(io / 3), (a2n = 10 * (a2c = io + gap)) > i.j && (a2n = i.j, gap = (a2c = a2n / 10) - (io = 3 * a2c / 4)), a2e = bO.gC(a31, 10) + !!(a31 % 10), (a2o =
-			a2e * a2c) > i.k && (a2o = i.k, gap = (a2c = a2o / a2e) - (io = 3 * a2c / 4)), a31 = .5 * gap;
+		a31 = a2j.length, io = Math.floor((a1.a2.j1() ? .075 : .0468) * i.j2 * (window.__fxEmojiScale || 1)), gap = Math.floor(io / 3), (a2n = 10 * (a2c = io + gap)) > i.j && (a2n = i.j, gap = (a2c = a2n / 10) - (io = 3 * a2c / 4)), a2e = bO.gC(
+			a31, 10) + !!(a31 % 10), (a2o = a2e * a2c) > i.k && (a2o = i.k, gap = (a2c = a2o / a2e) - (io = 3 * a2c / 4)), a31 = .5 * gap;
 		oC = Math.min(Math.max(mO - .5 * a2n + a31, a31), i.j - a2n + a31), oD = Math.min(Math.max(mP - .5 * a2o + a31, a31), i.k - a2o + a31)
 	}, this.hz = function(mO, mP, player) {
 		if (!this.ib) return !1;
