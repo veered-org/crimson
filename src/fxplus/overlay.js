@@ -32,14 +32,39 @@ function ownerAt(cx, cy) {
     const fP = (my * v.w + mx) * 4;
     return C.isOwned(d, fP) ? C.ownerOf(d, fP) : -1;
 }
+// humans (not you, not the target) whose land touches player t
+function neighborsOf(t) {
+    const v = C.view(), d = C.pixels(), b = C.borders(t);
+    if (!v || !d || !b.length) return [];
+    const W = v.w, off = [-4 * W, 4, 4 * W, -4], step = Math.max(1, Math.floor(b.length / 8000)), seen = new Map();
+    for (let i = 0; i < b.length; i += step)
+        for (let k = 0; k < 4; k++) { const q = b[i] + off[k]; if (C.isOwned(d, q)) { const o = C.ownerOf(d, q); if (o !== t) seen.set(o, (seen.get(o) || 0) + 1); } }
+    const me = C.me();
+    return [...seen].filter(([o]) => o !== me && !C.isBot(o) && C.alive(o)).sort((x, y) => y[1] - x[1]).map(([o]) => o);
+}
+// T / Alt+click on an enemy: each human around them gets a private 💥 plus an arrow pointing from them to the target. The target gets nothing.
+let pingBusy = false;
 function pingAt(cx, cy) {
-    if (!C.inGame() || C.isReplay() || C.isSpawnPhase() || !C.alive(C.me()) || !window.__fxSendEmojiTo) return false;
+    if (pingBusy || !C.inGame() || C.isReplay() || C.isSpawnPhase() || !C.alive(C.me()) || !window.__fxSendEmojiTo) return false;
     const p = ownerAt(cx, cy), me = C.me();
     if (p < 0 || p === me || C.allied(p, me)) return false;
-    const q = window.__fx?.quickEmojis, i = q?.emojiList?.indexOf("💥") ?? -1;
-    if (i < 0) return false;
-    window.__fxSendEmojiTo((q.emojiBaseCode ?? 676) + i, p);
-    pings.push({ p, at: performance.now() }); if (pings.length > 8) pings.shift();
+    const q = window.__fx?.quickEmojis, base = q?.emojiBaseCode ?? 676, code = e => { const i = q?.emojiList?.indexOf(e) ?? -1; return i < 0 ? -1 : base + i; };
+    const boom = code("💥"), arrows = ["➡️", "⬇️", "⬅️", "⬆️"].map(code);
+    if (boom < 0) return false;
+    const tc = centroid(p), to = neighborsOf(p).slice(0, 6);
+    pings.push({ p, at: performance.now(), n: to.length }); if (pings.length > 8) pings.shift();
+    const msgs = [];
+    for (const o of to) {
+        msgs.push([boom, o]);
+        const oc = centroid(o);
+        if (tc && oc) {
+            const ang = Math.atan2(tc.y - oc.y, tc.x - oc.x), dir = ((Math.round(ang / (Math.PI / 2)) % 4) + 4) % 4;   // 0 → right, 1 ↓, 2 ←, 3 ↑
+            if (arrows[dir] >= 0) msgs.push([arrows[dir], o]);
+        }
+    }
+    pingBusy = true;
+    msgs.forEach(([c, o], k) => setTimeout(() => { try { window.__fxSendEmojiTo(c, o); } catch { } if (k === msgs.length - 1) pingBusy = false; }, k * 160));
+    if (!msgs.length) pingBusy = false;
     return true;
 }
 document.addEventListener("keydown", e => {
