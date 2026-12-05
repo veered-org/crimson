@@ -131,6 +131,21 @@ const links = document.createElement("div");
 links.id = "pc-links";
 const LINKS = [["Musket", "https://musket.veered.org"], ["Merlot", "https://merlot.vee.red"], ["veered.org", "https://veered.org"]];
 
+// in game: the same links, small, in the bottom-right corner
+const more = Object.assign(document.createElement("div"), { id: "pc-more" });
+more.innerHTML = `<span>More games</span>` + LINKS.map(([t, u]) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`).join("");
+document.head.appendChild(Object.assign(document.createElement("style"), { textContent: `
+#pc-more { position: fixed; right: 8px; bottom: 5px; z-index: 5; display: none; gap: 7px; align-items: center; font: 500 10px Lexend, "Trebuchet MS", sans-serif;
+  color: rgba(243,230,232,.55); opacity: .7; transition: opacity .15s; }
+#pc-more:hover { opacity: 1; }
+#pc-more a { color: #f28a9a; text-decoration: none; padding: 1px 6px; border-radius: 6px; background: rgba(18,6,11,.7); border: 1px solid rgba(179,18,46,.35); }
+#pc-more a:hover { color: #fff; background: rgba(140,16,40,.85); }` }));
+setInterval(() => {
+    if (!more.isConnected) document.body.appendChild(more);
+    const on = (getVar("gameState") ?? 0) === 1;
+    if ((more.style.display === "flex") !== on) more.style.display = on ? "flex" : "none";
+}, 500);
+
 function attach() {
     if (!style.isConnected) document.head.appendChild(style);
     const canvas = document.getElementById("canvasA");
