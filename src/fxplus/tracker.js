@@ -174,6 +174,46 @@ function secondsToCap(p) {
     return ticks >= 20000 ? Infinity : ticks / tps;
 }
 
+// best teammate to send troops to (re-checked every 3 s; border scans only for the 6 biggest teammates)
+let mateCache = { t: -1e9, v: null };
+function pickTeammate(me) {
+    const now = performance.now();
+    if (now - mateCache.t < 3000 && mateCache.v && C.alive(mateCache.v.p)) return mateCache.v;
+    const lands = C.lands(), bals = C.balances(), d = window.__fxAtkData;
+    const mates = C.alivePlayers().filter(p => p !== me && C.allied(p, me)).sort((a, b) => lands[b] - lands[a]);
+    if (!mates.length) return null;
+    const incoming = new Map(), outgoing = new Map(), outTarget = new Map();
+    if (d) for (const p of C.alivePlayers()) {
+        const n = d.count(p);
+        for (let i = 0; i < n; i++) {
+            const t = d.target(p, i), tr = d.troops(p, i);
+            if (t >= G.n) continue;                                   // empty land
+            if (C.allied(t, me) && !C.allied(p, me)) incoming.set(t, (incoming.get(t) || 0) + tr);
+            if (C.allied(p, me) && !C.allied(t, me) && p !== me) { outgoing.set(p, (outgoing.get(p) || 0) + tr); outTarget.set(p, t); }
+        }
+    }
+    let best = null;
+    mates.forEach((m, rank) => {
+        const bal = Math.max(1, bals[m]), inc = incoming.get(m) || 0, out = outgoing.get(m) || 0;
+        let score = 0.3 * (1 - rank / mates.length), why = "strongest teammate";
+        const need = inc / bal;
+        if (need >= 0.3) { score += 3 + Math.min(need, 2); why = `under attack: ${C.fmt(inc)} troops coming`; }
+        else if (out > 0) { score += 1.5; why = `attacking ${C.nameOf(outTarget.get(m))}`; }
+        else if (rank < 6) {
+            const nb = analyzeBorder(m), myDen = lands[m] ? bals[m] / lands[m] : 0;
+            let weak = null;
+            if (nb) for (const [o, border] of nb.shared) {
+                if (o >= G.n || C.allied(o, me) || border < 3 || !lands[o]) continue;
+                if (bals[o] / lands[o] < myDen * 0.7 && (!weak || bals[o] < bals[weak])) weak = o;
+            }
+            if (weak != null) { score += 1; why = `next to a weak enemy, ${C.nameOf(weak)}`; }
+        }
+        if (!best || score > best.score) best = { p: m, score, why };
+    });
+    mateCache = { t: now, v: best };
+    return best;
+}
+
 function buildRecommendations() {
     const me = C.me(), bal = C.balances()[me], land = C.lands()[me];
     const soft = C.softCap(me), hard = C.hardCap(me), rate = C.interestRate(me);
@@ -213,14 +253,14 @@ function buildRecommendations() {
     if (bal >= hard && hard > 0) recs.push({ level: "go", text: `Troops are at the cap (150%, ${C.fmt(hard)}): they can't grow any more. Spend them.` });
     else if (bal >= soft) recs.push({ level: "go", text: `Past peak interest (${Math.round(fill * 100)}%): interest falls above ${C.fmt(soft)}; the cap is ${C.fmt(hard)} (150%). Spend them.` });
 
-    // safe at the back: no enemies and no empty land next to you, troops piling up → send them to your strongest teammate
+    // safe at the back: no enemies and no empty land next to you, troops piling up → send them to the teammate who needs them most:
+    // under heavy attack first, then one in the middle of an attack, then one next to a weak enemy, else the strongest
     G.giveTo = null;
     if (C.isTeamGame() && !hostile.length && !nextToMe && fill >= 0.7) {
-        const lands = C.lands();
-        const mate = C.alivePlayers().filter(p => p !== me && C.allied(p, me)).sort((a, b) => lands[b] - lands[a])[0];
-        if (mate != null) {
-            G.giveTo = mate;
-            recs.unshift({ level: "go", text: `No enemies next to you and you're at ${Math.round(fill * 100)}% of peak interest: send troops to ${C.nameOf(mate)}, your strongest teammate.` });
+        const pick = pickTeammate(me);
+        if (pick) {
+            G.giveTo = pick.p;
+            recs.unshift({ level: "go", text: `No enemies next to you and you're at ${Math.round(fill * 100)}% of peak interest: send troops to ${C.nameOf(pick.p)} (${pick.why}).` });
         }
     }
 
@@ -394,7 +434,7 @@ function finishGame(reason) {
         const longest = c.idleSpans.reduce((m, s) => (s.end - s.start > m.end - m.start ? s : m), { start: 0, end: 0 });
         notes.push({ level: "warn", t: longest.start, text: `You sat past peak interest for ${C.fmtTime(c.idleCap)} in total; the longest stretch was ${C.fmtTime(longest.start)}–${C.fmtTime(longest.end)}. Interest falls past that point, so those troops earned less.` });
     }
-    if (c.safeIdle >= 15) notes.push({ level: "warn", t: c.safeAt, text: `You had no enemies next to you and 70%+ troops for ${C.fmtTime(c.safeIdle)} (first at ${C.fmtTime(c.safeAt)}). Send them to your strongest teammate${c.giveTo ? " (like " + c.giveTo + ")" : ""}: troops at the back don't win land.` });
+    if (c.safeIdle >= 15) notes.push({ level: "warn", t: c.safeAt, text: `You had no enemies next to you and 70%+ troops for ${C.fmtTime(c.safeIdle)} (first at ${C.fmtTime(c.safeAt)}). Send them to a teammate who is under attack or attacking${c.giveTo ? " (like " + c.giveTo + ")" : ""}: troops at the back don't win land.` });
     if (c.unusedLand >= 8) notes.push({ level: "warn", text: `Empty land next to you went unclaimed for ${C.fmtTime(c.unusedLand)} while you had spare troops. Expand sooner: empty land costs only ${C.NEUTRAL_COST} troops per px.` });
     c.losses.forEach(l => notes.push({ level: "high", t: l.t, text: `${C.fmtTime(l.t)}: you lost ${Math.round(l.pct * 100)}% of your land (${C.fmt(l.lost)} px) to ${l.by}.` }));
     c.overcommits.forEach(o => notes.push({ level: "mid", t: o.t, text: `${C.fmtTime(o.t)}: an attack left you with ${C.fmt(o.left)} troops while ${o.who} had ${C.fmt(o.theirs)} next to you.` }));
