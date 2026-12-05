@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <!-- Google tag (gtag.js) -->
+  <!--<script async src="https://www.googletagmanager.com/gtag/js?id=G-WYYDMY13BG"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-WYYDMY13BG');
+</script>-->
+  <meta charset="utf-8" />
+  <link rel="preload" href="fonts/Lexend_Regular.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="fonts/Lexend_Bold.ttf" as="font" type="font/ttf" crossorigin>
+  <style id="pc-preload">
+html, body { background: #12060b; }
+body:not(.pc-ready) > button, body:not(.pc-ready) > input, body:not(.pc-ready) > div.fx-box { visibility: hidden; }
+</style>
+  <title>Crimson Client</title>
+  <meta name="description" content="Crimson Client for Territorial.io">
+  <meta name="keywords"
+    content="territorial.io,territory games,territorial io,map games,conquest games,conquest game,david tschacher,territorial,territory game,io game,io games,territory.io,territory io,territory games io">
+  <meta name="author" content="MohsenEMX, peshomir,orlemley1, David Tschacher">
+  <meta name="viewport" content="width=device-width, maximum-scale=1">
+  <link rel="shortcut icon" href="favicon.ico" type="image/x-icon">
+  <link rel="manifest" href="manifest.json" />
+
+  <meta name="og:image" content="https://fxclient.github.io/FXclient/assets/logo.png" />
+  <meta property="og:url" content="https://fxclient.github.io/FXclient/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Crimson Client">
+  <meta property="og:description" content="Crimson Client for Territorial.io">
+  <meta property="og:image" content="https://fxclient.github.io/FXclient/assets/logo.png">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Crimson Client">
+  <meta name="twitter:description" content="Crimson Client for Territorial.io">
+  <meta name="twitter:image" content="https://fxclient.github.io/FXclient/assets/logo.png">
+  <meta itemprop="name" content="Crimson Client">
+  <meta itemprop="description" content="Crimson Client for Territorial.io">
+  <meta itemprop="image" content="https://fxclient.github.io/FXclient/assets/logo.png">
+
+  <!-- FX Client CSS -->
+  <link rel="stylesheet" href="main.css?1796488661845">
+  <!-- Game CSS -->
+  <style>
+    html,
+    body {
+      overflow: hidden;
+      padding: 0;
+      margin: 0;
+      background: rgb(0, 0, 0);
+      color: rgb(255, 255, 255);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    a {
+      color: rgb(225, 225, 255);
+    }
+  </style>
+  <script>
+    // no offline cache: remove any old service worker + caches so updates always load
+    if (location.hostname === "veered-org.github.io" && "serviceWorker" in navigator) navigator.serviceWorker.getRegistrations().then(function (rs) {
+      if (!rs.length) return;
+      Promise.all(rs.map(function (r) { return r.unregister(); }))
+        .then(function () { return window.caches ? caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }) : 0; })
+        .then(function () { if (location.hostname === "veered-org.github.io" && !sessionStorage.getItem("pc-sw-cleared")) { sessionStorage.setItem("pc-sw-cleared", "1"); location.reload(); } });
+    });
+  </script>
+</head>
+
+<body onload="aiCommand746(0);">
+  <canvas id="canvasA" width="128" height="128"></canvas>
+  <span id="windowContainer">
+    <div class="window flex-column settings" style="display:none">
+      <h1>Settings</h1>
+      <div class="scrollable"></div>
+      <hr>
+      <footer>
+        <button onclick="__fx.settingsManager.resetAll()">Reset Settings</button>
+        <button onclick="__fx.settingsManager.save()">Save Settings</button>
+        <button onclick="__fx.settingsManager.importFromFile()">Import</button>
+        <button onclick="__fx.settingsManager.exportToFile()">Export</button>
+      </footer>
+    </div>
+    <div class="window flex-column" id="customLobbyJoinMenu" style="display: none">
+      <input type="text" id="lobbyCode" placeholder="Enter lobby code">
+      or
+      <div>
+        <button id="createLobbyButton">Create new lobby</button>
+        <label for="region">in region:</label>
+        <select id="customLobbyRegion" name="region"
+        title="Note: Region selection is a best effort, not a guarantee. The regions listed are only a subset of all the possible locations where a lobby can be created.">
+          <option value="default" selected>Automatic (closest to you)</option>
+          <option value="wnam">Western North America</option>
+          <option value="enam">Eastern North America</option>
+          <option value="weur">Western Europe</option>
+          <option value="eeur">Eastern Europe</option>
+          <option value="apac">Asia-Pacific</option>
+          <option value="oc">Oceania</option>
+        </select>
+      </div>
+    </div>
+    <div class="window scrollable selectable" id="playerlist" style="display: none;">
+      <h1>Player List</h1>
+      <table>
+        <tbody id="playerlist_content"></tbody>
+      </table>
+    </div>
+    <div class="window scrollable selectable" id="donationhistory" style="display:none">
+      <h1>Donation history for </h1>
+      <p id="donationhistory_note">Note: donations from bots are not shown here</p>
+      <table>
+        <tbody id="donationhistory_content"></tbody>
+      </table>
+    </div>
+    <div class="window" style="display: none" id="updateNotification">
+      <h3>A new version of FX is available! Click the "Update" button below to update</h3>
+      <button id="swUpdateButton">Update</button>
+      <button onclick="document.getElementById('updateNotification').style.display = 'none'">Dismiss</button>
+    </div>
+  </span>
+  <script src="variables.js?1796488661845"></script>
+  <script src="fx.bundle.js?1796488661845"></script>
+  <script src="game.js?1796488661845"></script>
+</body>
+
+</html>

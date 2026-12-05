@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Crimson · Dashboard</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+@font-face{font-family:Lexend;src:url(fonts/Lexend_Regular.ttf);font-weight:400}@font-face{font-family:Lexend;src:url(fonts/Lexend_Bold.ttf);font-weight:700}
+:root{color-scheme:dark;--bg:#111110;--surface-1:#1a1a19;--surface-2:#232322;--line:#34332f;--grid:#2a2a28;
+ --text-primary:#f0efec;--text-secondary:#c3c2b7;--muted:#8d8c84;
+ --s1:#3987e5;--s2:#d95926;--s3:#199e70;--s4:#c98500;--s5:#d55181;--s6:#0ca30c;--s7:#9085e9;--s8:#e66767;
+ --good:#3fbf6f;--warning:#e0a800;--critical:#ef5350;--info:#7aa7ff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text-primary);font:14px/1.35 Lexend,"Trebuchet MS",system-ui,sans-serif}
+header{display:flex;align-items:center;gap:14px;padding:10px 16px;background:linear-gradient(180deg,#2a0c15,#170609);border-bottom:1px solid rgba(224,71,95,.45);position:sticky;top:0;z-index:5}
+header h1{font-size:16px;margin:0;font-weight:700;color:#E0475F;letter-spacing:.06em;text-transform:uppercase}
+nav{display:flex;gap:4px}
+nav button,.btn{font:inherit;color:var(--text-primary);background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:5px 12px;cursor:pointer}
+nav button.on{background:rgba(179,18,46,.55);border-color:#E0475F}
+.btn.sm{padding:2px 8px;font-size:12px}
+#status{margin-left:auto;color:var(--text-secondary)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--muted);margin-right:6px}
+.dot.live{background:var(--good)}
+main{padding:14px 16px;display:none}
+main.on{display:block}
+.grid{display:grid;gap:12px}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (max-width:1100px){.g4,.g3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.card{background:var(--surface-1);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0}
+.card h2{font-size:13px;margin:0 0 8px;color:var(--text-secondary);font-weight:normal;text-transform:uppercase;letter-spacing:.05em}
+.hero{font-size:30px;font-weight:bold;line-height:1.1}
+.sub{color:var(--text-secondary);font-size:13px;margin-top:3px}
+.bar{height:10px;background:var(--surface-2);border-radius:5px;overflow:hidden;margin-top:8px}
+.bar>div{height:100%;border-radius:5px;background:var(--s1)}
+.lvl{display:inline-block;min-width:54px;font-size:11px;font-weight:bold;border-radius:4px;padding:1px 6px;margin-right:6px;text-align:center;color:#111}
+.lvl.go{background:var(--good)}.lvl.wait,.lvl.mid,.lvl.warn{background:var(--warning)}.lvl.high{background:var(--critical);color:#fff}.lvl.info,.lvl.low{background:var(--info)}
+ul.plain{list-style:none;margin:0;padding:0}ul.plain li{padding:5px 0;border-bottom:1px solid var(--grid)}
+ul.plain li:last-child{border-bottom:0}
+.time{color:var(--muted);font-variant-numeric:tabular-nums;margin-right:6px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{text-align:left;color:var(--text-secondary);font-weight:normal;font-size:12px;border-bottom:1px solid var(--line);padding:4px 6px;cursor:pointer;white-space:nowrap}
+td{padding:4px 6px;border-bottom:1px solid var(--grid);white-space:nowrap}
+td.num,th.num{text-align:right}
+tr.me td{background:rgba(57,135,229,.12)}
+.tag{font-size:11px;border-radius:4px;padding:1px 6px;margin-left:4px;background:var(--surface-2);color:var(--text-secondary)}
+.tag.good{background:#21432c;color:#9fe3b2}.tag.bad{background:#4a2020;color:#f2a6a6}.tag.danger{background:#5c1f1f;color:#ffb3b0}
+.chart{position:relative}
+.chart canvas{width:100%;height:220px;display:block}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--text-secondary);margin-bottom:6px}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.tip{position:absolute;pointer-events:none;background:#0c0c0bf0;border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-size:12px;display:none;z-index:3;min-width:140px}
+.tip b{color:var(--text-primary)}.tip .r{display:flex;justify-content:space-between;gap:12px;color:var(--text-secondary)}
+.empty{color:var(--muted);padding:18px 0;text-align:center}
+input[type=search],input.note{font:inherit;background:var(--surface-2);color:var(--text-primary);border:1px solid var(--line);border-radius:6px;padding:4px 8px}
+input.note{width:180px;font-size:12px;padding:2px 6px}
+.ellip{max-width:220px;overflow:hidden;text-overflow:ellipsis}
+.hist li{cursor:pointer}.hist li:hover{background:var(--surface-2)}
+.hist li.sel{background:rgba(179,18,46,.4)}
+</style>
+</head>
+<body data-palette="#3987e5,#d95926,#199e70,#c98500,#d55181,#0ca30c,#9085e9,#e66767">
+<header>
+  <h1>Crimson</h1>
+  <nav>
+    <button data-tab="live" class="on">Live</button>
+    <button data-tab="games">Games</button>
+    <button data-tab="stats">Stats</button>
+    <button data-tab="players">Players</button>
+  </nav>
+  <span id="status"><span class="dot"></span>Waiting for game</span>
+  <button class="btn sm" id="fs">Full screen</button>
+</header>
+
+<main id="tab-live" class="on">
+  <div id="live-empty" class="card empty">No game running. Start a game in the client window.</div>
+  <div id="live" style="display:none">
+    <div class="grid g4">
+      <div class="card"><h2>Rank</h2><div class="hero" id="k-rank"></div><div class="sub" id="k-rank-sub"></div></div>
+      <div class="card"><h2>Troops</h2><div class="hero" id="k-bal"></div><div class="sub" id="k-bal-sub"></div></div>
+      <div class="card"><h2>Interest timer</h2><div class="hero" id="k-timer"></div><div class="sub" id="k-timer-sub"></div><div class="bar"><div id="k-fill"></div></div></div>
+      <div class="card"><h2>Expand</h2><div class="hero" id="k-exp"></div><div class="sub" id="k-exp-sub"></div></div>
+    </div>
+    <div class="grid g2" style="margin-top:12px">
+      <div class="card"><h2>Recommendations</h2><ul class="plain" id="recs"></ul></div>
+      <div class="card"><h2>Alerts</h2><ul class="plain" id="alerts"></ul></div>
+    </div>
+    <div class="grid g2" style="margin-top:12px">
+      <div class="card"><h2>Land (px)</h2><div class="chart" id="c-land"></div></div>
+      <div class="card"><h2>Troops</h2><div class="chart" id="c-bal"></div></div>
+    </div>
+    <div class="grid g3" style="margin-top:12px">
+      <div class="card"><h2>Neighbors</h2><table id="nbrs"></table></div>
+      <div class="card"><h2>Players in this game</h2><table id="ingame"></table></div>
+      <div class="card"><h2>Events</h2><ul class="plain" id="feed" style="max-height:420px;overflow:auto"></ul></div>
+    </div>
+  </div>
+</main>
+
+<main id="tab-games">
+  <div class="grid" style="grid-template-columns:300px minmax(0,1fr)">
+    <div class="card"><h2>Recent games</h2><ul class="plain hist" id="hist" style="max-height:80vh;overflow:auto"></ul></div>
+    <div id="report"></div>
+  </div>
+</main>
+
+<main id="tab-stats"><div id="stats"></div></main>
+
+<main id="tab-players">
+  <div class="card">
+    <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px">
+      <input type="search" id="psearch" placeholder="Search players">
+      <span class="sub" id="pcount"></span>
+      <span style="margin-left:auto"></span>
+      <button class="btn sm" id="pexport">Export</button>
+      <button class="btn sm" id="pimport">Import</button>
+    </div>
+    <table id="ptable"></table>
+  </div>
+</main>
+
+<script>
+const PALETTE = ["--s1","--s2","--s3","--s4","--s5","--s6","--s7","--s8"].map(v => getComputedStyle(document.documentElement).getPropertyValue(v).trim());
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = n => { n = Math.round(n || 0); const a = Math.abs(n); return a >= 1e9 ? (n/1e9).toFixed(1)+"B" : a >= 1e6 ? (n/1e6).toFixed(a>=1e7?0:1)+"M" : a >= 1e3 ? (n/1e3).toFixed(a>=1e4?0:1)+"k" : String(n); };
+const fmtTime = s => { s = Math.max(0, Math.round(s || 0)); return Math.floor(s/60) + ":" + String(s%60).padStart(2,"0"); };
+const LVL = { go: "GO", wait: "WAIT", warn: "WATCH", info: "INFO", high: "DANGER", mid: "WARN", low: "INFO" };
+
+/* tabs */
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll("main").forEach(m => m.classList.toggle("on", m.id === "tab-" + b.dataset.tab));
+  if (b.dataset.tab === "games") renderGames();
+  if (b.dataset.tab === "stats") renderStats();
+  if (b.dataset.tab === "players") renderPlayers();
+});
+$("fs").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+
+/* storage */
+// data comes from the game window when it lives on another site (extension mode); else from localStorage
+const remote = {};
+const load = (k, d) => { try { return JSON.parse(remote[k] ?? localStorage.getItem(k)) ?? d; } catch { return d; } };
+const players = () => load("fxp_players", {});
+const history = () => load("fxp_history", []);
+function editPlayer(name, fn) {
+  const db = players();
+  db[name] ??= { name, games: 0, wins: 0, placeSum: 0, peakShareSum: 0, bestShare: 0, attacksOnMe: 0, troopsOnMe: 0, killedMe: 0, iKilled: 0, attacksPerMin: 0, firstSeen: Date.now(), lastSeen: 0, tag: "", note: "" };
+  fn(db[name]);
+  if (remote.fxp_players !== undefined) { remote.fxp_players = JSON.stringify(db); toGame({ type: "setPlayer", name, tag: db[name].tag, note: db[name].note }); return; }
+  localStorage.setItem("fxp_players", JSON.stringify(db));
+  chan.postMessage({ type: "notesChanged" });
+}
+function skill(r) {
+  if (!r || r.games < 2) return null;
+  const winRate = r.wins / r.games, avgPeak = r.peakShareSum / r.games, avgPlace = r.placeSum / r.games;
+  return Math.round(100 * Math.min(1, 0.45 * Math.min(1, winRate * 3) + 0.35 * Math.min(1, avgPeak * 4) + 0.2 * Math.max(0, 1 - (avgPlace - 1) / 10)));
+}
+const tagHtml = r => {
+  if (!r) return `<span class="tag">new</span>`;
+  const s = skill(r), out = [];
+  if (r.tag === "good") out.push(`<span class="tag good">★ good</span>`);
+  if (r.tag === "bad") out.push(`<span class="tag bad">✗ bad</span>`);
+  if (!r.tag && s !== null) out.push(`<span class="tag ${s >= 60 ? "danger" : ""}">${s >= 60 ? "strong" : s <= 20 ? "weak" : "avg"} ${s}</span>`);
+  if (r.killedMe) out.push(`<span class="tag danger">killed you ${r.killedMe}×</span>`);
+  return out.join("");
+};
+const tagButtons = name => `<button class="btn sm" data-tag="good" data-name="${esc(name)}">★</button> <button class="btn sm" data-tag="bad" data-name="${esc(name)}">✗</button> <button class="btn sm" data-tag="" data-name="${esc(name)}">–</button>`;
+document.addEventListener("click", e => {
+  const b = e.target.closest("button[data-tag]");
+  if (!b) return;
+  editPlayer(b.dataset.name, r => r.tag = b.dataset.tag);
+  if ($("tab-players").classList.contains("on")) renderPlayers();
+});
+document.addEventListener("input", e => {
+  if (!e.target.matches("input.note")) return;
+  editPlayer(e.target.dataset.name, r => r.note = e.target.value.slice(0, 200));
+});
+
+/* ---------- line chart with crosshair tooltip ---------- */
+function lineChart(host, { t, lines, yfmt = fmt, xfmt = fmtTime }) {
+  host.innerHTML = "";
+  if (!t || t.length < 2) { host.innerHTML = `<div class="empty">Collecting data…</div>`; return; }
+  const legend = document.createElement("div"); legend.className = "legend";
+  legend.innerHTML = lines.map(l => `<span><i style="background:${l.color}"></i>${esc(l.name)}</span>`).join("");
+  const cv = document.createElement("canvas"), tip = document.createElement("div"); tip.className = "tip";
+  host.append(legend, cv, tip);
+  const dpr = window.devicePixelRatio || 1;
+  const draw = hover => {
+    const W = cv.clientWidth, H = cv.clientHeight;
+    cv.width = W * dpr; cv.height = H * dpr;
+    const c = cv.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const padL = 46, padR = 70, padT = 8, padB = 20, pw = W - padL - padR, ph = H - padT - padB;
+    let ymax = 1; lines.forEach(l => l.v.forEach(v => { if (v > ymax) ymax = v; }));
+    ymax *= 1.08;
+    const t0 = t[0], t1 = t[t.length - 1] || 1;
+    const X = tt => padL + pw * (tt - t0) / Math.max(1, t1 - t0), Y = v => padT + ph * (1 - v / ymax);
+    c.font = "11px Lexend"; c.fillStyle = "#8d8c84"; c.strokeStyle = "#2a2a28"; c.lineWidth = 1;
+    for (let i = 0; i <= 4; i++) {
+      const v = ymax * i / 4, y = Math.round(Y(v)) + .5;
+      c.beginPath(); c.moveTo(padL, y); c.lineTo(padL + pw, y); c.stroke();
+      c.textAlign = "right"; c.textBaseline = "middle"; c.fillText(yfmt(v), padL - 6, y);
+    }
+    c.textAlign = "center"; c.textBaseline = "top";
+    for (let i = 0; i <= 5; i++) { const tt = t0 + (t1 - t0) * i / 5; c.fillText(xfmt(tt), X(tt), padT + ph + 5); }
+    // lines: others first, me last (on top, with surface ring)
+    const order = lines.slice().sort((a, b) => (a.me ? 1 : 0) - (b.me ? 1 : 0));
+    for (const l of order) {
+      if (l.me) { c.strokeStyle = "#1a1a19"; c.lineWidth = 5; path(c, l.v); c.stroke(); }
+      c.strokeStyle = l.color; c.lineWidth = l.me ? 2.5 : 2; c.lineJoin = "round"; c.lineCap = "round";
+      path(c, l.v); c.stroke();
+    }
+    function path(c, v) { c.beginPath(); let s = false; v.forEach((y, i) => { if (y == null) { s = false; return; } const px = X(t[i]), py = Y(y); s ? c.lineTo(px, py) : c.moveTo(px, py); s = true; }); }
+    // direct labels for up to 4 series (ends), avoiding collisions
+    if (lines.length <= 4) {
+      const ends = lines.map(l => ({ l, y: Y(l.v[l.v.length - 1] || 0) })).sort((a, b) => a.y - b.y);
+      for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 13) ends[i].y = ends[i - 1].y + 13;
+      c.textAlign = "left"; c.textBaseline = "middle"; c.fillStyle = "#c3c2b7";
+      ends.forEach(e => c.fillText(e.l.name.slice(0, 10), padL + pw + 6, e.y));
+    }
+    if (hover != null) {
+      const i = hover, x = X(t[i]);
+      c.strokeStyle = "#8d8c84"; c.setLineDash([3, 3]); c.beginPath(); c.moveTo(x, padT); c.lineTo(x, padT + ph); c.stroke(); c.setLineDash([]);
+      for (const l of lines) { const v = l.v[i]; if (v == null) continue; c.beginPath(); c.arc(x, Y(v), 4, 0, 7); c.fillStyle = l.color; c.fill(); c.lineWidth = 2; c.strokeStyle = "#1a1a19"; c.stroke(); }
+      const rows = lines.map(l => ({ l, v: l.v[i] })).filter(r => r.v != null).sort((a, b) => b.v - a.v);
+      tip.innerHTML = `<b>${xfmt(t[i])}</b>` + rows.map(r => `<div class="r"><span><i style="display:inline-block;width:10px;height:3px;background:${r.l.color};margin-right:5px;vertical-align:middle"></i>${esc(r.l.name)}</span><b>${yfmt(r.v)}</b></div>`).join("");
+      tip.style.display = "block";
+      const left = x + 14 + 180 > W ? x - 14 - tip.offsetWidth : x + 14;
+      tip.style.left = left + "px"; tip.style.top = (legend.offsetHeight + 10) + "px";
+    } else tip.style.display = "none";
+    cv._X = X; cv._pad = [padL, pw];
+  };
+  cv.onmousemove = e => {
+    const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, [padL, pw] = cv._pad;
+    const tt = t[0] + (t[t.length - 1] - t[0]) * (mx - padL) / pw;
+    let best = 0; for (let i = 0; i < t.length; i++) if (Math.abs(t[i] - tt) < Math.abs(t[best] - tt)) best = i;
+    draw(best);
+  };
+  cv.onmouseleave = () => draw(null);
+  draw(null);
+}
+
+/* stable color per entity: me = slot 1, others by first appearance */
+const colorMap = new Map();
+function colorFor(name, me) {
+  if (me) return PALETTE[0];
+  if (!colorMap.has(name)) colorMap.set(name, PALETTE[1 + (colorMap.size % 7)]);
+  return colorMap.get(name);
+}
+
+/* ---------- live ---------- */
+const chan = new BroadcastChannel("fxplus");
+let lastSnap = null, lastSnapAt = 0, lastChartAt = 0;
+const toGame = msg => { try { window.opener && window.opener.postMessage(msg, "*"); } catch {} };
+window.addEventListener("message", e => { if (e.source === window.opener) handle(e.data || {}); });
+chan.onmessage = e => handle(e.data || {});
+function handle(m) {
+  if (m.type === "store") { remote.fxp_history = m.history; remote.fxp_players = m.players; if ($("tab-games").classList.contains("on")) renderGames(); if ($("tab-players").classList.contains("on") && !document.activeElement?.matches?.("input.note")) renderPlayers(); return; }
+  if (m.type === "snapshot") { lastSnap = m.data; lastSnapAt = Date.now(); renderLive(); }
+  if (m.type === "report") { colorMap.clear(); if ($("tab-games").classList.contains("on")) renderGames(); }
+}
+chan.postMessage({ type: "hello" });
+toGame({ type: "hello" });
+setInterval(() => {
+  const live = lastSnap?.live && Date.now() - lastSnapAt < 5000;
+  $("status").innerHTML = `<span class="dot ${live ? "live" : ""}"></span>` + (live ? (lastSnap.spawn ? "Spawn selection" : "Live · " + fmtTime(lastSnap.elapsed)) : "Waiting for game");
+  if (!live) { $("live").style.display = "none"; $("live-empty").style.display = "block"; }
+}, 1000);
+
+function renderLive() {
+  const s = lastSnap;
+  if (!s?.live) return;
+  $("live").style.display = "block"; $("live-empty").style.display = "none";
+  const m = s.me;
+  $("k-rank").textContent = "#" + s.rank;
+  $("k-rank-sub").textContent = `${s.alive} alive · ${fmt(m.land)} px`;
+  $("k-bal").textContent = fmt(m.bal);
+  $("k-bal-sub").textContent = `density ${(m.den || 0).toFixed(1)} · max ${fmt(m.hard)}`;
+  $("k-timer").textContent = m.capped ? "AT CAP" : (isFinite(m.secondsToCap) ? fmtTime(m.secondsToCap) : "–");
+  $("k-timer").style.color = m.capped ? "var(--warning)" : "";
+  $("k-timer-sub").textContent = `${((m.rate || 0) / 100).toFixed(2)}% / 10 ticks · cap ${fmt(m.soft)}`;
+  $("k-fill").style.width = Math.min(100, (m.fill || 0) * 100) + "%";
+  $("k-fill").style.background = m.capped ? "var(--warning)" : "var(--s1)";
+  const ex = s.expand;
+  if (!ex) { $("k-exp").textContent = "—"; $("k-exp").style.color = ""; $("k-exp-sub").textContent = s.emptyTotal ? `${fmt(s.emptyTotal)} px empty, none next to you` : "No empty land left"; }
+  else if (ex.now) { $("k-exp").textContent = `NOW ~${ex.pct}%`; $("k-exp").style.color = "var(--good)"; $("k-exp-sub").textContent = `${fmt(ex.px)} px next to you · ~${fmt(ex.cost)} troops`; }
+  else { $("k-exp").textContent = "WAIT " + (isFinite(ex.wait) ? fmtTime(Math.min(ex.wait, .5 * ex.wait + 5)) : ""); $("k-exp").style.color = "var(--warning)"; $("k-exp-sub").textContent = `${fmt(ex.px)} px next to you`; }
+
+  $("recs").innerHTML = (s.recs || []).map(r => `<li><span class="lvl ${r.level}">${LVL[r.level] || ""}</span>${esc(r.text)}</li>`).join("") || `<li class="sub">—</li>`;
+  $("alerts").innerHTML = (s.alerts || []).slice(0, 10).map(a => `<li><span class="time">${fmtTime(a.t)}</span><span class="lvl ${a.level}">${LVL[a.level]}</span>${esc(a.text)}</li>`).join("") || `<li class="sub">No alerts</li>`;
+  $("feed").innerHTML = (s.feed || []).map(f => `<li><span class="time">${fmtTime(f.t)}</span>${f.kind === "elim" ? "☠ " : ""}${esc(f.text)}</li>`).join("");
+
+  $("nbrs").innerHTML = `<tr><th>Neighbor</th><th class="num">Troops</th><th class="num">× you</th><th class="num">Border</th></tr>` +
+    (s.neighbors || []).map(n => `<tr><td class="ellip">${n.ally ? "🤝 " : ""}${esc(n.name)}${n.bot ? ' <span class="tag">bot</span>' : ""}${n.badge?.tag === "good" ? ' <span class="tag good">★</span>' : n.badge?.tag === "bad" ? ' <span class="tag bad">✗</span>' : ""}</td>
+      <td class="num">${fmt(n.bal)}</td><td class="num" style="color:${n.ally ? "var(--info)" : n.ratio >= 1.5 ? "var(--critical)" : n.ratio >= 0.8 ? "var(--warning)" : "var(--good)"}">${n.ratio.toFixed(2)}</td><td class="num">${fmt(n.border)}</td></tr>`).join("");
+  const db = players();
+  if (!document.activeElement?.matches?.("#ingame input.note")) $("ingame").innerHTML = `<tr><th>Player</th><th></th><th>Note</th></tr>` + (s.humans || []).sort((a, b) => b.land - a.land).map(h => {
+    const r = db[h.name.trim()];
+    return `<tr><td class="ellip" title="${esc(h.name)}">${esc(h.name)} ${tagHtml(r)}</td><td>${tagButtons(h.name.trim())}</td><td><input class="note" data-name="${esc(h.name.trim())}" value="${esc(r?.note || "")}" placeholder="note"></td></tr>`;
+  }).join("");
+
+  const now = Date.now();
+  if (now - lastChartAt > 2000 && s.series) {
+    lastChartAt = now;
+    const ls = s.series.lines;
+    lineChart($("c-land"), { t: s.series.t, lines: ls.map(l => ({ name: l.name, me: l.me, color: colorFor(l.name, l.me), v: l.land })) });
+    lineChart($("c-bal"), { t: s.series.t, lines: ls.map(l => ({ name: l.name, me: l.me, color: colorFor(l.name, l.me), v: l.bal })) });
+  }
+}
+
+/* ---------- games / reports ---------- */
+let selGame = 0;
+function renderGames() {
+  const h = history();
+  $("hist").innerHTML = h.map((g, i) => `<li data-i="${i}" class="${i === selGame ? "sel" : ""}"><b>${g.won ? "🏆 Won" : "#" + g.place}</b> · ${esc(g.mode)}${g.map ? " · " + esc(g.map) : ""}<div class="sub">${new Date(g.date).toLocaleString()} · ${fmtTime(g.duration)}</div></li>`).join("") || `<li class="sub">No games yet</li>`;
+  $("hist").querySelectorAll("li[data-i]").forEach(li => li.onclick = () => { selGame = +li.dataset.i; renderGames(); });
+  const g = h[selGame];
+  if (!g) { $("report").innerHTML = `<div class="card empty">Play a game to see its report.</div>`; return; }
+  $("report").innerHTML = `
+    <div class="grid g4">
+      <div class="card"><h2>Result</h2><div class="hero">${g.won ? "Won" : "#" + g.place}</div><div class="sub">${esc(g.mode)} · ${fmtTime(g.duration)}</div></div>
+      <div class="card"><h2>Peak land</h2><div class="hero">${fmt(g.peakLand)}</div><div class="sub">${(g.peakShare * 100).toFixed(1)}% of map</div></div>
+      <div class="card"><h2>Peak troops</h2><div class="hero">${fmt(g.peakTroops)}</div><div class="sub">${g.attacks} attacks sent</div></div>
+      <div class="card"><h2>Kills</h2><div class="hero">${g.kills.length}</div><div class="sub">${g.killedBy ? "killed by " + esc(g.killedBy) + " at " + fmtTime(g.diedAt) : "survived"}</div></div>
+    </div>
+    <div class="card" style="margin-top:12px"><h2>Replay coach</h2><ul class="plain">${g.coach.map(n => `<li><span class="lvl ${n.level}">${LVL[n.level] || ""}</span>${esc(n.text)}</li>`).join("")}</ul></div>
+    <div class="grid g2" style="margin-top:12px">
+      <div class="card"><h2>Land (px)</h2><div class="chart" id="r-land"></div></div>
+      <div class="card"><h2>Troops</h2><div class="chart" id="r-bal"></div></div>
+    </div>
+    ${g.kills.length ? `<div class="card" style="margin-top:12px"><h2>You eliminated</h2>${g.kills.map(esc).join(", ")}</div>` : ""}`;
+  const cm = new Map();
+  const col = (n, me) => me ? PALETTE[0] : (cm.has(n) ? cm.get(n) : (cm.set(n, PALETTE[1 + cm.size % 7]), cm.get(n)));
+  const t = g.series[0]?.t || [];
+  lineChart($("r-land"), { t, lines: g.series.map(l => ({ name: l.name, me: l.me, color: col(l.name, l.me), v: l.land })) });
+  lineChart($("r-bal"), { t, lines: g.series.map(l => ({ name: l.name, me: l.me, color: col(l.name, l.me), v: l.bal })) });
+}
+
+/* ---------- stats ---------- */
+function renderStats() {
+  const h = history().filter(g => !g.replay && g.mode !== "single");
+  if (!h.length) { $("stats").innerHTML = `<div class="card empty">No multiplayer games recorded yet.</div>`; return; }
+  const agg = list => { const n = list.length, w = list.filter(g => g.won).length; return { n, w, rate: n ? w / n : 0, place: n ? list.reduce((s, g) => s + g.place, 0) / n : 0, share: n ? list.reduce((s, g) => s + g.peakShare, 0) / n : 0, idle: n ? list.reduce((s, g) => s + (g.idleCap || 0), 0) / n : 0 }; };
+  const all = agg(h), last20 = agg(h.slice(0, 20));
+  const group = key => { const m = new Map(); h.forEach(g => { const k = g[key] || "—"; m.set(k, [...(m.get(k) || []), g]); }); return [...m.entries()].map(([k, l]) => ({ k, ...agg(l) })).sort((a, b) => b.n - a.n); };
+  const tbl = (rows, label) => `<table><tr><th>${label}</th><th class="num">Games</th><th class="num">Wins</th><th class="num">Win %</th><th class="num">Avg place</th><th class="num">Avg peak share</th></tr>` +
+    rows.map(r => `<tr><td>${esc(r.k)}</td><td class="num">${r.n}</td><td class="num">${r.w}</td><td class="num">${(r.rate * 100).toFixed(0)}%</td><td class="num">${r.place.toFixed(1)}</td><td class="num">${(r.share * 100).toFixed(1)}%</td></tr>`).join("") + `</table>`;
+  $("stats").innerHTML = `
+    <div class="grid g4">
+      <div class="card"><h2>Games</h2><div class="hero">${all.n}</div><div class="sub">${all.w} wins</div></div>
+      <div class="card"><h2>Win rate</h2><div class="hero">${(all.rate * 100).toFixed(0)}%</div><div class="sub">last 20: ${(last20.rate * 100).toFixed(0)}%</div></div>
+      <div class="card"><h2>Avg place</h2><div class="hero">${all.place.toFixed(1)}</div><div class="sub">last 20: ${last20.place.toFixed(1)}</div></div>
+      <div class="card"><h2>Idle at cap</h2><div class="hero">${fmtTime(all.idle)}</div><div class="sub">per game · last 20: ${fmtTime(last20.idle)}</div></div>
+    </div>
+    <div class="grid g2" style="margin-top:12px">
+      <div class="card"><h2>By mode</h2>${tbl(group("mode"), "Mode")}</div>
+      <div class="card"><h2>By map</h2>${tbl(group("map"), "Map")}</div>
+    </div>
+    <div class="card" style="margin-top:12px"><h2>Peak map share per game (%)</h2><div class="chart" id="s-place"></div></div>`;
+  const rev = h.slice(0, 60).reverse();
+  lineChart($("s-place"), { t: rev.map((_, i) => i), lines: [{ name: "Peak share %", me: true, color: PALETTE[0], v: rev.map(g => Math.round(g.peakShare * 1000) / 10) }], yfmt: v => v.toFixed(0), xfmt: i => "game " + (Math.round(i) + 1) });
+}
+
+/* ---------- players ---------- */
+let psort = "lastSeen";
+function renderPlayers() {
+  const q = $("psearch").value.trim().toLowerCase();
+  const list = Object.values(players()).filter(r => !q || r.name.toLowerCase().includes(q) || (r.note || "").toLowerCase().includes(q));
+  const key = { lastSeen: r => r.lastSeen, games: r => r.games, skill: r => skill(r) ?? -1, wins: r => r.wins, hits: r => r.attacksOnMe, name: r => r.name.toLowerCase() }[psort];
+  list.sort((a, b) => { const x = key(a), y = key(b); return typeof x === "string" ? x.localeCompare(y) : y - x; });
+  $("pcount").textContent = list.length + " players";
+  $("ptable").innerHTML = `<tr><th data-s="name">Player</th><th data-s="skill" class="num">Skill</th><th data-s="games" class="num">Games</th><th data-s="wins" class="num">Wins</th><th class="num">Best share</th><th data-s="hits" class="num">Hit you</th><th class="num">Killed you</th><th class="num">You killed</th><th data-s="lastSeen">Last seen</th><th>Tag</th><th>Note</th></tr>` +
+    list.slice(0, 500).map(r => `<tr><td class="ellip" title="${esc(r.name)}">${esc(r.name)} ${tagHtml(r)}</td><td class="num">${skill(r) ?? "–"}</td><td class="num">${r.games}</td><td class="num">${r.wins}</td><td class="num">${(r.bestShare * 100).toFixed(1)}%</td><td class="num">${r.attacksOnMe}</td><td class="num">${r.killedMe}</td><td class="num">${r.iKilled}</td><td>${r.lastSeen ? new Date(r.lastSeen).toLocaleDateString() : "–"}</td><td>${tagButtons(r.name)}</td><td><input class="note" data-name="${esc(r.name)}" value="${esc(r.note || "")}" placeholder="note"></td></tr>`).join("");
+  $("ptable").querySelectorAll("th[data-s]").forEach(th => th.onclick = () => { psort = th.dataset.s; renderPlayers(); });
+}
+$("psearch").oninput = renderPlayers;
+$("pexport").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(players())], { type: "application/json" })); a.download = "crimson-players.json"; a.click(); };
+$("pimport").onclick = () => { const i = document.createElement("input"); i.type = "file"; i.accept = ".json"; i.onchange = async () => { const db = players(); const incoming = JSON.parse(await i.files[0].text()); Object.assign(db, incoming);
+  if (remote.fxp_players !== undefined) { remote.fxp_players = JSON.stringify(db); for (const r of Object.values(incoming)) toGame({ type: "setPlayer", name: r.name, tag: r.tag || "", note: r.note || "" }); }
+  else localStorage.setItem("fxp_players", JSON.stringify(db)); chan.postMessage({ type: "notesChanged" }); renderPlayers(); }; i.click(); };
+window.addEventListener("storage", e => { if (e.key === "fxp_history" && $("tab-games").classList.contains("on")) renderGames(); });
+</script>
+</body>
+</html>

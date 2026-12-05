@@ -1,0 +1,19 @@
+{
+    "name": "Crimson Client",
+    "short_name": "Crimson",
+    "start_url": ".",
+    "display": "standalone",
+    "background_color": "#1A0A10",
+    "description": "Client for Territorial.io",
+    "icons": [
+        {
+            "src": "favicon.ico",
+            "sizes": "64x64"
+        },
+        {
+            "src": "assets/logo.png",
+            "sizes": "any",
+            "type": "image/png"
+        }
+    ]
+}
