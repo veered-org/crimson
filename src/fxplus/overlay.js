@@ -326,8 +326,8 @@ tag.title = "Attack";
 tag.onclick = e => { e.stopPropagation(); window.__crimsonAttackBest?.(); };
 document.head.appendChild(Object.assign(document.createElement("style"), { textContent: `
 #pc-bt-tag { position: fixed; z-index: 3; display: none; transform: translate(-50%, -50%); cursor: pointer; white-space: nowrap;
-  font: 600 12px Lexend, "Trebuchet MS", sans-serif; color: #fff; padding: 4px 11px; border-radius: 999px;
-  background: rgba(150,12,36,.9); border: 1px solid #ffd640; box-shadow: 0 3px 12px rgba(0,0,0,.5); }
+  font: 600 10px Lexend, "Trebuchet MS", sans-serif; color: #fff; padding: 1px 6px; border-radius: 999px; line-height: 1.3;
+  background: rgba(150,12,36,.9); border: 1px solid #ffd640; box-shadow: 0 2px 6px rgba(0,0,0,.45); }
 #pc-bt-tag:hover { background: #c4122e; transform: translate(-50%, -50%) scale(1.06); }` }));
 let tagShown = false, lastPos = 0, posKey = "";
 
@@ -408,9 +408,9 @@ function render() {
         }
         ctx.fill();
         const k = cv.clientWidth ? cv.width / cv.clientWidth : 1;
-        const x = X(target.cx) / k, y = Y(target.cy) / k - 30;
+        const x = X(target.cx) / k, y = Y(target.cy) / k - 18;
         const G = tracker.current();
-        const txt = "🎯 Best target" + (G?.bestTargetPct ? " · " + G.bestTargetPct + "%" : "");
+        const txt = "🎯 Target" + (G?.bestTargetPct ? " · " + G.bestTargetPct + "%" : "");
         if (tag.textContent !== txt) tag.textContent = txt;
         tag.style.display = x > 0 && y > 0 && x < innerWidth && y < innerHeight ? "block" : "none";
         const zz = window.__crimsonZoom?.() || 1;

@@ -182,7 +182,7 @@ function build() {
             if (k === null) return;
             setPref("attackKey", k); akIn.value = k.toUpperCase();
         });
-        ak.append(akIn, Object.assign(document.createElement("span"), { textContent: "Also: click the gold “Best target” tag", style: "color:#c9b3b8;font-size:12px" }));
+        ak.append(akIn, Object.assign(document.createElement("span"), { textContent: "Also: click the gold “Target” tag", style: "color:#c9b3b8;font-size:12px" }));
         controls.nodes.splice(1, 0, ak);
         controls.nodes.splice(1, 0, ek);
         // friendlier key editor replaces the FX table (same settings array, saved instantly)
