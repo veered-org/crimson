@@ -25,6 +25,9 @@ window.__fxPeace = {
 window.__fxSendEmoji = function(c) {
 	bB.iD.sK(c)
 };
+window.__fxSendEmojiTo = function(c, p) {
+	bB.h7.sZ(c, p)
+};
 window.__fxAtkData = {
 	count: function(p) {
 		return ae.gs(p)
