@@ -1,5 +1,5 @@
-window.__fxHooks = ["view", "pixels", "income", "attacks", "borders", "gfx", "noStoreLinks", "noWatermark", "hqBackground", "expand", "leaderboard", "hideLeaderboard", "teamColors", "pie", "attackBoxesY", "attackBoxes", "emojis", "hideBalance",
-	"hideStats", "messages", "peace", "hideBar"
+window.__fxHooks = ["view", "pixels", "income", "attacks", "borders", "gfx", "noStoreLinks", "noWatermark", "hqBackground", "expand", "leaderboard", "hideLeaderboard", "teamColors", "pie", "attackBoxesY", "attackData", "attackBoxes", "emojis",
+	"hideBalance", "hideStats", "messages", "peace", "hideBar"
 ];
 window.__fxPeace = {
 	state: function() {
@@ -24,6 +24,17 @@ window.__fxPeace = {
 };
 window.__fxSendEmoji = function(c) {
 	bB.iD.sK(c)
+};
+window.__fxAtkData = {
+	count: function(p) {
+		return ae.gs(p)
+	},
+	target: function(p, i) {
+		return ae.gx(p, i)
+	},
+	troops: function(p, i) {
+		return ae.gy(p, i)
+	}
 };
 window.__fxExpand = function(p) {
 	if (bw.iJ(p)) {
@@ -4762,7 +4773,7 @@ function cP() {
 	}
 
 	function aCQ(aC) {
-		return window.__fxAtkY != null && !aV.aCg() ? Math.floor(window.__fxAtkY + aC * (1.3 * a0y)) : Math.floor(2 * bf.gap + (aV.aCg() ? aX.k + bf.gap : 0) + aV.k + aC * (1.3 * a0y))
+		return window.__fxAtkPos && !aV.aCg() && window.__fxAtkPos(aC, 1.3 * a0y, a9O.length) != null ? Math.floor(window.__fxAtkPos(aC, 1.3 * a0y, a9O.length)) : Math.floor(2 * bf.gap + (aV.aCg() ? aX.k + bf.gap : 0) + aV.k + aC * (1.3 * a0y))
 	}
 	this.dv = function() {
 		aBu = aBv = 0, a9O = [], this.resize()
