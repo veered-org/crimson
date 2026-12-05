@@ -48,7 +48,7 @@ box.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
 });
 
 const colorCache = new Map();
-function colorOf(p) {
+export function colorOf(p) {
     const c = colorCache.get(p);
     if (c && performance.now() - c.t < 5000) return c.v;
     let v = "#888";

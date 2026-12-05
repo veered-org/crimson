@@ -9,6 +9,7 @@ import "./topbar.js";
 import "./msgbox.js";
 import "./leaderboard.js";
 import "./attackbar.js";
+import "./gamedraw.js";
 import "./keyhelp.js";
 import "./tips.js";
 import "./settingsUI.js";

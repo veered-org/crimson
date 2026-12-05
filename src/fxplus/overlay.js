@@ -122,15 +122,30 @@ function buildSpawnLayer() {
     const W = v.w, H = v.h, k = Math.max(1, Math.ceil(Math.sqrt(W * H / 60000)));
     const gw = Math.ceil(W / k), gh = Math.ceil(H / k);
     const neu = new Float64Array((gw + 1) * (gh + 1)), own = new Float64Array((gw + 1) * (gh + 1)), ally = new Float64Array((gw + 1) * (gh + 1));
-    const me = C.me(), team = C.isTeamGame();
+    const me = C.me(), team = C.isTeamGame(), zombie = C.isZombie();
     const isNeu = new Uint8Array(gw * gh);
+    // zombie mode: land / water, other humans and zombies (bots, or the other team once teams are set)
+    const isLand = zombie ? new Uint8Array(gw * gh) : null;
+    const wat = zombie ? new Float64Array((gw + 1) * (gh + 1)) : null, hum = zombie ? new Float64Array((gw + 1) * (gh + 1)) : null;
+    const zomb = w => C.isBot(w) || (team && C.teamOf(me) != null && C.teamOf(w) != null && !C.allied(w, me));
     for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
         const fP = (Math.min(H - 1, y * k) * W + Math.min(W - 1, x * k)) * 4;
         const n = C.isNeutral(d, fP) ? 1 : 0;
         let o = 0, a = 0;
-        if (C.isOwned(d, fP)) { const w = C.ownerOf(d, fP); if (w !== me) { if (team && C.allied(w, me)) a = 1; else o = 1; } }
+        let h = 0;
+        const owned = C.isOwned(d, fP);
+        if (owned) {
+            const w = C.ownerOf(d, fP);
+            if (zombie) { if (w !== me) { if (zomb(w)) o = 1; else h = 1; } }
+            else if (w !== me) { if (team && C.allied(w, me)) a = 1; else o = 1; }
+        }
         isNeu[y * gw + x] = n;
         const i = (y + 1) * (gw + 1) + x + 1;
+        if (zombie) {
+            isLand[y * gw + x] = n || owned ? 1 : 0;
+            wat[i] = (n || owned ? 0 : 1) + wat[i - 1] + wat[i - gw - 1] - wat[i - gw - 2];
+            hum[i] = h + hum[i - 1] + hum[i - gw - 1] - hum[i - gw - 2];
+        }
         neu[i] = n + neu[i - 1] + neu[i - gw - 1] - neu[i - gw - 2];
         own[i] = o + own[i - 1] + own[i - gw - 1] - own[i - gw - 2];
         ally[i] = a + ally[i - 1] + ally[i - gw - 1] - ally[i - gw - 2];
@@ -142,8 +157,44 @@ function buildSpawnLayer() {
     const R = Math.max(3, Math.round(Math.min(gw, gh) / 14)), R2 = 2 * R;
     const score = new Float32Array(gw * gh);
     let max = 0;
+    // zombie mode: size of each landmass (island) and how many zombies are already on it
+    let compOf = null, compSize = null, compZomb = null, bigComp = 1;
+    if (zombie) {
+        compOf = new Int32Array(gw * gh).fill(-1); compSize = []; compZomb = [];
+        const q = new Int32Array(gw * gh);
+        for (let s0 = 0; s0 < isLand.length; s0++) {
+            if (!isLand[s0] || compOf[s0] !== -1) continue;
+            const id = compSize.length; let h = 0, t = 0, z = 0;
+            compOf[s0] = id; q[t++] = s0;
+            while (h < t) {
+                const c = q[h++], cx = c % gw;
+                const cy = (c - cx) / gw, yi = (cy + 1) * (gw + 1) + cx + 1;
+                if (own[yi] - own[yi - 1] - own[yi - gw - 1] + own[yi - gw - 2] > 0) z++;
+                for (const nb of [cx > 0 ? c - 1 : -1, cx < gw - 1 ? c + 1 : -1, c - gw, c + gw])
+                    if (nb >= 0 && nb < isLand.length && isLand[nb] && compOf[nb] === -1) { compOf[nb] = id; q[t++] = nb; }
+            }
+            compSize.push(t); compZomb.push(z);
+        }
+        bigComp = Math.max(1, ...compSize);
+    }
     for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
         if (!isNeu[y * gw + x]) continue;
+        if (zombie) {
+            // a big landmass without zombies, a coast to guard instead of open land, other humans nearby (not on top of you)
+            const ci = compOf[y * gw + x], size = compSize[ci];
+            const island = Math.sqrt(size / bigComp) * Math.max(0, 1 - 6 * compZomb[ci] / size);
+            const room = box(neu, x - R, y - R, x + R + 1, y + R + 1) / ((2 * R + 1) ** 2);
+            const coast = box(wat, x - R, y - R, x + R + 1, y + R + 1) / ((2 * R + 1) ** 2);
+            const zNear = box(own, x - R2, y - R2, x + R2 + 1, y + R2 + 1) / ((2 * R2 + 1) ** 2);
+            const hNear = box(hum, x - R2, y - R2, x + R2 + 1, y + R2 + 1) / ((2 * R2 + 1) ** 2);
+            const r2 = Math.max(1, R >> 1);
+            const hClose = box(hum, x - r2, y - r2, x + r2 + 1, y + r2 + 1) / ((2 * r2 + 1) ** 2);
+            let s = 1.2 * island + 0.4 * room + 0.6 * Math.min(coast, 0.5) + 3 * Math.min(hNear, 0.12) - 2.5 * hClose - 10 * zNear;
+            s = Math.max(0, s);
+            score[y * gw + x] = s;
+            if (s > max) max = s;
+            continue;
+        }
         const room = box(neu, x - R, y - R, x + R + 1, y + R + 1) / ((2 * R + 1) ** 2);
         const crowd = box(own, x - R2, y - R2, x + R2 + 1, y + R2 + 1) / ((2 * R2 + 1) ** 2);
         // enemies nearby cost a lot; teammates within reach help (safe border, donations),
@@ -189,7 +240,8 @@ function buildSpawnLayer() {
         }
         return n / (Math.PI * lim);
     };
-    for (const i of cand) score[i] = score[i] * 0.4 + reach(i) * 0.6 * (score[i] > 0 ? 1 : 0);
+    const wr = zombie ? 0.25 : 0.6;     // zombie mode: the island matters more than the empty land right around you
+    for (const i of cand) score[i] = score[i] * (1 - wr) + reach(i) * wr * (score[i] > 0 ? 1 : 0) * (zombie && max ? max : 1);
     // top 3 separated spots
     const top = [];
     const idx = cand.slice().sort((a, b) => score[b] - score[a]);

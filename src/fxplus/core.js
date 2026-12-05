@@ -13,6 +13,7 @@ export const humans = () => getVar("gHumans") ?? 0;
 export const isReplay = () => !!getVar("gIsReplay");
 export const isSingle = () => !!getVar("gIsSingleplayer");
 export const isTeamGame = () => !!getVar("gIsTeamGame");
+export const isZombie = () => getVar("gGameType") === 9;
 export const isSpawnPhase = () => !!getVar("gSelectableSpawn");
 export const balances = () => getVar("playerBalances");
 export const lands = () => getVar("playerTerritories");

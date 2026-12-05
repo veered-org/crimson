@@ -1,6 +1,6 @@
 const playerDataProperties = ["playerTerritories", "playerBalances", "rawPlayerNames"];
 const gameObjectProperties = ["playerId", "gIsTeamGame", "gHumans", "gLobbyMaxJoin", "gameState", "gIsSingleplayer",
-    "gIsReplay", "gSelectableSpawn", "uiHidden"];
+    "gIsReplay", "gSelectableSpawn", "uiHidden", "gGameType"];
 const replayRecorderProperties = ["tickFlags", "tickCounts"];
 
 export const getVar = varName => {

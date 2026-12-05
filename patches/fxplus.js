@@ -1,10 +1,12 @@
 import ModUtils from "../modUtils.js";
+import fs from "fs";
 
 // FX Plus: expose the live game internals the analysis features need.
 // Every hook is optional: if the game changes and a pattern no longer matches,
 // the build still succeeds and only the affected feature turns itself off.
 export default (/** @type {ModUtils} */ modUtils) => {
     modUtils.waitForMinification(() => {
+        if (process.env.FX_DUMP) fs.writeFileSync(process.env.FX_DUMP, modUtils.script);   // for writing hook patterns
         const hooks = [];
         const tryHook = (name, fn) => {
             try { fn(); hooks.push(name); }
@@ -80,6 +82,30 @@ export default (/** @type {ModUtils} */ modUtils) => {
             const cv = modUtils.matchOne(/\((\w+)=document\.createElement\("canvas"\)\)\.width=(\w+),\1\.height=(\w+),(\w+)=\1\.getContext\("2d",\{alpha:!0\}\),(\w+)=\.025\*\2/g)[1];
             modUtils.replaceOne(new RegExp("(this\\.\\w+=function\\(\\)\\{)(\\w+\\.drawImage\\(" + cv + ",(\\w+)\\.(\\w+),\\3\\.\\4\\)\\})", "g"),
                 "$1if(window.__fxHideLb)return;$2");
+        });
+
+        // Team pie chart: Crimson draws it (card, donut) at the bottom left, just above the exit button
+        tryHook("pie", () => {
+            const exit = modUtils.matchOne(/\):\w+\.drawImage\(\w+,\w+\.gap,(\w+)\.(\w+)\)\},this\.\w+=function\(\w+\)\{return 0!==/g);
+            const ado = modUtils.matchOne(/(\w+)\[(\w+)\.(\w+)\[(\w+)\.(\w+)\[(\w+)\]\]\]\+=(\w+)\.(\w+)\[\4\.\5\[\6\]\]/g);
+            const adm = modUtils.matchOne(/\w+\(\w+,(\w+)\.(\w+)\[\1\.(\w+)\[\w+\]\],\w+,\w+,\w+,\w+\)/g);
+            const cnt = modUtils.matchOne(/(\w+)=(\w+)\.(\w+);0<=\1;\1--\)(\w+)\+=(\w+)\[\1\],0===\5\[\1\]&&/g);
+            const [, land, bj, fj] = ado, [, , adx, lW] = adm, [, , aE, a1G] = cnt;
+            modUtils.replaceOne(/this\.(\w+)=function\(\)\{(\w+)\.(\w+)&&\(\2\.(\w+)\?(\w+)\.drawImage\((\w+),(\w+)\.gap,\7\.gap\):\5\.drawImage\(\6,\7\.gap,(\w+)\+2\*\7\.gap\)\)\}/g,
+                `this.$1=function(){$2.$3&&(window.__fxPie&&!$2.$4&&window.__fxPie($5,{land:${land},n:${aE}.${a1G},color:function(t){return ${bj}.${adx}[${bj}.${lW}[t]]},team:function(p){return ${bj}.${fj}[p]},x:$7.gap,bottom:${exit[1]}.${exit[2]}-$7.gap,size:$6.height,top:$8+2*$7.gap})||($2.$4?$5.drawImage($6,$7.gap,$7.gap):$5.drawImage($6,$7.gap,$8+2*$7.gap)))}`);
+        });
+
+        // Attack boxes (top middle): Crimson draws each one in the same spot and size, so the game's buttons still line up
+        tryHook("attackBoxes", () => {
+            const o = modUtils.matchOne(/\{(\w+):\w+,(\w+):\w+,(\w+):\w+,(\w+):0,(\w+):!1,id:0,(\w+):!0,(\w+):!1,canvas:null,(\w+):null\}/g);
+            const [, kI, iY, aCG, aC2, aC7, , aCJ] = o;
+            const by = modUtils.matchOne(/function \w+\((\w+)\)\{\1\.canvas=document\.createElement\("canvas"\),\w+\.\w+\.font=\w+;var (\w+)=(\w+)\(\1\);\1\.\w+<(\w+)\.(\w+)&&0===\1\.id&&\(\2\+=Math\.floor\(\w+\.\w+\.measureText\((\w+)\.(\w+)\[\1\.\w+\]\+"000"\)\.width\)\),\2\+=2\*(\w+),/g);
+            const [, , , aC0, aE, fi, ah, a2Y, a0y] = by;
+            modUtils.replaceOne(/(\w+)\.drawImage\((\w+)\[(\w+)\]\.canvas,(\w+)\(\3\),(\w+)\(\3\)\)\}\}/g, (m, zE, a9O, aC, aCP, aCQ) => {
+                const it = `${a9O}[${aC}]`;
+                return `window.__fxAtk&&window.__fxAtk(${zE},{t:${it}.${kI},troops:${it}.${iY},max:${it}.${aCG},pct:${it}.${aC2},boat:1===${it}.id,sel:${it}.${aC7},cancel:${it}.${aCJ},`
+                    + `name:${it}.${kI}<${aE}.${fi}?${ah}.${a2Y}[${it}.${kI}]:"",w:${it}.canvas.width,h:${a0y},right:${aC0}(${it})},${aCP}(${aC}),${aCQ}(${aC}))||${m.slice(0, -2)}}}`;
+            });
         });
 
         // Quick emojis: send one, and read the current 9
