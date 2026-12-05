@@ -1,4 +1,6 @@
-window.__fxHooks = ["view", "pixels", "income", "attacks", "borders", "gfx", "noStoreLinks", "noWatermark", "hqBackground", "expand", "leaderboard", "hideLeaderboard", "emojis", "hideBalance", "hideStats", "messages", "peace", "hideBar"];
+window.__fxHooks = ["view", "pixels", "income", "attacks", "borders", "gfx", "noStoreLinks", "noWatermark", "hqBackground", "expand", "leaderboard", "hideLeaderboard", "pie", "attackBoxes", "emojis", "hideBalance", "hideStats", "messages", "peace",
+	"hideBar"
+];
 window.__fxPeace = {
 	state: function() {
 		if (!(!(aE.hu || aE.hv || aN.hw) && bD.h7.hy(aE.fV) && bD.h7.hx(1))) return 0;
@@ -4852,7 +4854,19 @@ function cP() {
 		}(a6t), aBu = a6s.length, aBv = a6t.length, a9O = a6s.concat(a6t))
 	}, this.zD = function() {
 		if (0 !== ah.nl[aE.fV] && (!bD.h7.kW(aE.fV) || aE.hu || aE.hv))
-			for (var aC = a9O.length - 1; 0 <= aC; aC--) zE.drawImage(a9O[aC].canvas, aCP(aC), aCQ(aC))
+			for (var aC = a9O.length - 1; 0 <= aC; aC--) window.__fxAtk && window.__fxAtk(zE, {
+				t: a9O[aC].kI,
+				troops: a9O[aC].iY,
+				max: a9O[aC].aCG,
+				pct: a9O[aC].aC2,
+				boat: 1 === a9O[aC].id,
+				sel: a9O[aC].aC7,
+				cancel: a9O[aC].aCJ,
+				name: a9O[aC].kI < aE.fi ? ah.a2Y[a9O[aC].kI] : "",
+				w: a9O[aC].canvas.width,
+				h: a0y,
+				right: aC0(a9O[aC])
+			}, aCP(aC), aCQ(aC)) || zE.drawImage(a9O[aC].canvas, aCP(aC), aCQ(aC))
 	}
 }
 
@@ -12404,7 +12418,20 @@ function dV() {
 		}
 		adz(iu, ev, eT, 1.5 * Math.PI), ae0(iu, ev, eT)
 	}, this.zD = function() {
-		aE.il && (aE.oF ? zE.drawImage(canvas, bf.gap, bf.gap) : zE.drawImage(canvas, bf.gap, aCv + 2 * bf.gap))
+		aE.il && (window.__fxPie && !aE.oF && window.__fxPie(zE, {
+			land: a6l,
+			n: aE.a1G,
+			color: function(t) {
+				return bj.adx[bj.lW[t]]
+			},
+			team: function(p) {
+				return bj.fj[p]
+			},
+			x: bf.gap,
+			bottom: aS.fu - bf.gap,
+			size: canvas.height,
+			top: aCv + 2 * bf.gap
+		}) || (aE.oF ? zE.drawImage(canvas, bf.gap, bf.gap) : zE.drawImage(canvas, bf.gap, aCv + 2 * bf.gap)))
 	}
 }
 
