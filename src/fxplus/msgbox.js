@@ -6,7 +6,8 @@ const css = `
 #pc-msgs { position: fixed; right: 10px; width: 220px; z-index: 19; display: none; flex-direction: column; gap: 3px;
   font: 11.5px/1.3 Lexend, "Trebuchet MS", sans-serif; pointer-events: none; }
 #pc-msgs .m { padding: 4px 8px; border-radius: 8px; background: rgba(18,6,11,.82); border: 1px solid rgba(179,18,46,.3); color: #f3e6e8;
-  overflow-wrap: anywhere; animation: pcMsgIn .25s ease-out; }
+  overflow-wrap: anywhere; }
+#pc-msgs .m.new { animation: pcMsgIn .25s ease-out; }
 #pc-msgs .m.hover { background: rgba(36,10,18,.92); border-color: rgba(224,71,95,.55); }
 @keyframes pcMsgIn { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: none; } }
 `;
@@ -26,7 +27,9 @@ function shorten(t) {
     return big(t);
 }
 
-let last = "";
+let last = "", emptySince = 0;
+const nodes = new Map();          // key -> element now in the box
+const seen = new Map();           // text -> last time shown (re-posted messages don't animate again)
 setInterval(() => {
     try {
         if (!box.isConnected) document.body.appendChild(box);
@@ -39,16 +42,37 @@ setInterval(() => {
         const z = window.__crimsonZoom?.() || 1;
         box.style.top = top / z + "px";
         box.style.maxHeight = (innerHeight - top - 10) / z + "px";
-        box.style.display = list.length ? "flex" : "none";
-        const items = list.slice(0, 12).map(m => ({ t: shorten(m.pb), c: m.aAg, hover: m.id === 50 || /^Player: /.test(m.pb || "") }));
-        const key = items.map(i => i.t + i.c).join("|");
+        const now = Date.now();
+        // brief gaps while the game re-posts a message must not blink the box
+        if (!list.length) { if (!emptySince) emptySince = now; if (now - emptySince > 700) box.style.display = "none"; return; }
+        emptySince = 0;
+        box.style.display = "flex";
+        const items = [], keys = new Set();
+        for (const m of list.slice(0, 12)) {
+            const hover = m.id === 50 || /^Player: /.test(m.pb || "");
+            const t = shorten(m.pb);
+            const k = hover ? "\u0000hover" : t;          // hover info updates in place
+            if (!t || keys.has(k)) continue;              // skip duplicates
+            keys.add(k);
+            items.push({ k, t, c: m.aAg, hover });
+        }
+        const key = items.map(i => i.k + i.t + i.c).join("|");
         if (key === last) return;
         last = key;
-        box.innerHTML = "";
-        for (const i of items) {
-            const d = Object.assign(document.createElement("div"), { className: "m" + (i.hover ? " hover" : ""), textContent: i.t });
-            if (i.c && !/^#?0{3,6}$|rgb\(0, ?0, ?0\)/.test(i.c)) d.style.color = i.c;
-            box.appendChild(d);
-        }
+        for (const [k, el] of nodes) if (!keys.has(k)) { el.remove(); nodes.delete(k); }
+        items.forEach((i, idx) => {
+            let d = nodes.get(i.k);
+            if (!d) {
+                d = document.createElement("div");
+                const fresh = i.hover ? false : now - (seen.get(i.t) || 0) > 10000;
+                d.className = "m" + (i.hover ? " hover" : "") + (fresh ? " new" : "");
+                nodes.set(i.k, d);
+            }
+            if (d.textContent !== i.t) d.textContent = i.t;
+            d.style.color = i.c && !/^#?0{3,6}$|rgb\(0, ?0, ?0\)/.test(i.c) ? i.c : "";
+            if (box.children[idx] !== d) box.insertBefore(d, box.children[idx] || null);
+            if (!i.hover) seen.set(i.t, now);
+        });
+        if (seen.size > 200) for (const [t, at] of seen) if (now - at > 60000) seen.delete(t);
     } catch (e) { console.error("[crimson msgs]", e); }
 }, 120);
