@@ -155,7 +155,9 @@ export default (/** @type {ModUtils} */ modUtils) => {
                 "$1=Math.floor(($2?.075:.0468)*$3*(window.__fxEmojiScale||1)),$4=Math.floor($1/3)");
             const skip = modUtils.matchOne(/for\(\w+=0;\w+<(\w+\.\w+\.\w+);\w+\+\+\)(\w+)\.push\(\w+\.\w+\.\w+-\1\+\w+\)/g);
             modUtils.replaceOne(/for\((\w+)=0;\1<9;\1\+\+\)(\w+)\.push\((\w+)\[\1\]\.(\w+)\);else\{/g, (m, aC, a2j, a2i, sL) =>
-                `{for(${aC}=0;${aC}<9;${aC}++)${a2j}.push(${a2i}[${aC}].${sL});if(window.__fxEmojiExtra)for(var fxq=${skip[1]};fxq<${skip[2]}.length&&${a2j}.length<9+window.__fxEmojiExtra;fxq++)${a2j}.indexOf(${skip[2]}[fxq])<0&&${a2j}.push(${skip[2]}[fxq])}else{`);
+                `{var fxf=window.__fxEmojiFirst&&window.__fxEmojiFirst();if(fxf&&fxf.length)for(${aC}=0;${aC}<fxf.length;${aC}++)${a2j}.push(fxf[${aC}]);else for(${aC}=0;${aC}<9;${aC}++)${a2j}.push(${a2i}[${aC}].${sL});if(window.__fxEmojiExtra)for(var fxq=${skip[1]};fxq<${skip[2]}.length&&${a2j}.length<9+window.__fxEmojiExtra;fxq++)${a2j}.indexOf(${skip[2]}[fxq])<0&&${a2j}.push(${skip[2]}[fxq])}else{`);
+            // every emoji you pick in the picker counts toward your learned quick list
+            modUtils.replaceOne(/if\(1024===(\w+)\)return this\.show\(/g, "if(1024!==$1&&window.__fxEmojiUsed&&window.__fxEmojiUsed($1),1024===$1)return this.show(");
         });
 
         // Top troop box and stats panel: Crimson draws its own versions
@@ -186,6 +188,14 @@ export default (/** @type {ModUtils} */ modUtils) => {
             const ok = `!(${g}.${r1}||${g}.${r2}||${n}.${nw})&&${h}.${h7}.${hy}(${g}.${me})&&${h}.${h7}.${hx}(1)`;
             modUtils.replace(/^/, `window.__fxPeace={state:function(){if(!(${ok}))return 0;return ${ax}.${ib}?(${ax}.${ic}(${g}.${me})?2:0):(${ax}.${ig}(${g}.${me})?1:0)},`
                 + `act:function(){if(!(${ok}))return!1;if(${ax}.${ib}){if(${ax}.${ic}(${g}.${me})){${bB}.${iD}.${ie}(1);return!0}return!1}if(${ax}.${ig}(${g}.${me})){${bB}.${iD}.${ia}();return!0}return!1}};`);
+        });
+
+        // Peace vote progress: [yes, yes needed, no, no needed, vote open]
+        tryHook("peaceVotes", () => {
+            const yes = modUtils.matchOne(/(\w+)\[0\]=\1\[1\]=0,/g)[1];
+            const m = modUtils.matchOne(/(\w+)\[1\]=Math\.max\(\w+-\1\[0\],1\)\}/g);
+            modUtils.replaceOne(/(\w+)\[1\]=Math\.max\((\w+)-\1\[0\],1\)\}/g,
+                `$1[1]=Math.max($2-$1[0],1)}var fxVoteSelf=this;window.__fxVote=function(){return[${yes}[0],${m[1]}[0],${yes}[1],${m[1]}[1],!!fxVoteSelf.ib]};`);
         });
 
         // Attack-% bar: Crimson draws its own

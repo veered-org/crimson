@@ -16,7 +16,9 @@ const css = `
 #pc-lb .r[data-p] { cursor: pointer; }
 #pc-lb .r[data-p]:hover { background: rgba(255,255,255,.06); }
 #pc-lb .r { display: grid; grid-template-columns: 16px 9px 1fr auto; gap: 0 5px; align-items: center; padding: 2px 3px; border-radius: 5px; border-left: 2px solid transparent; }
-#pc-lb .r.me { background: rgba(224,71,95,.22); }
+#pc-lb .r.me { background: linear-gradient(90deg, rgba(255,211,92,.32), rgba(224,71,95,.28)); border-left: 3px solid #ffd35c; box-shadow: inset 0 0 0 1px rgba(255,211,92,.55); }
+#pc-lb .r.me .nm { color: #ffe9a8; font-weight: 700; }
+#pc-lb .r.me .v, #pc-lb .r.me .n { color: #ffd35c; font-weight: 700; }
 #pc-lb .r.ally { border-left-color: #5aa0ff; }
 #pc-lb .r.gap { margin-top: 2px; border-top: 1px dashed rgba(255,255,255,.12); padding-top: 2px; }
 #pc-lb .n { color: #8d7d82; font-size: 10px; text-align: right; font-variant-numeric: tabular-nums; }

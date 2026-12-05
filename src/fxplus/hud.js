@@ -62,7 +62,7 @@ hud.innerHTML = `
  <div class="xp" id="fxp-expand"></div>
  <button class="tgt" id="fxp-target" style="display:none"></button>
  <div class="icons"><button id="fxp-i-dash" title="Dashboard">📊</button><button id="fxp-i-set" title="Settings">⚙️</button><button id="fxp-i-keys" title="Keys (?)">⌨️</button></div>
- <button class="peace" id="fxp-peace" style="display:none">🕊️ Peace</button>
+ <button class="peace" id="fxp-peace" style="display:none"><span>🕊️ Peace</span><i class="pv"><b></b></i></button>
  <ul id="fxp-recs" style="display:none"></ul>
  <button id="fxp-dash" style="display:none"></button><button id="fxp-gear" style="display:none"></button><div class="prefs" id="fxp-prefs"></div>`;
 document.body.appendChild(hud);
@@ -128,6 +128,11 @@ export async function openDashboard() {
     } catch (e) { console.warn("[crimson] screen details unavailable", e); }
 }
 $("fxp-dash").onclick = openDashboard;
+document.head.appendChild(Object.assign(document.createElement("style"), { textContent: `
+#fxp-hud .peace .pv{display:none;height:5px;margin:3px 2px 0;border-radius:3px;background:rgba(0,0,0,.35);overflow:hidden}
+#fxp-hud .peace .pv b{display:block;height:100%;width:0;border-radius:3px;background:linear-gradient(90deg,#8dffb6,#fff);transition:width .3s}
+#fxp-hud .peace.voting .pv{display:block}
+#fxp-hud .peace.voted{cursor:default;filter:saturate(.8)}` }));
 $("fxp-peace").onclick = e => { e.stopPropagation(); window.__fxPeace?.act?.(); };
 $("fxp-target").onclick = e => { e.stopPropagation(); window.__crimsonAttackBest?.(); };
 $("fxp-i-dash").onclick = e => { e.stopPropagation(); openDashboard(); };
@@ -215,9 +220,19 @@ function updateHud() {
     $("fxp-players").textContent = String(C.alivePlayers().length);
     const ex = G.expand, el = $("fxp-expand"), key = (prefs.expandKey || "").toUpperCase();
     const peace = window.__fxPeace?.state?.() || 0, pb = $("fxp-peace");
-    pb.style.display = peace ? "block" : "none";
-    el.style.display = peace ? "none" : "block";
-    if (peace) pb.textContent = peace === 2 ? "🕊️ Vote peace" : "🕊️ Peace";
+    const vote = window.__fxVote?.(), open = !!vote?.[4];
+    pb.style.display = peace || open ? "block" : "none";
+    el.style.display = peace || open ? "none" : "block";
+    pb.classList.toggle("voting", open);
+    pb.classList.toggle("voted", open && peace !== 2);
+    if (peace || open) {
+        const pct = open ? Math.min(100, Math.round(100 * vote[0] / Math.max(1, vote[1]))) : 0;
+        const txt = !open ? "🕊️ Peace" : `🕊️ ${peace === 2 ? "Vote peace · " : "Peace "}${pct}%`;
+        const sp = pb.firstElementChild;
+        if (sp.textContent !== txt) sp.textContent = txt;
+        pb.title = open ? `${vote[0].toLocaleString()} of ${vote[1].toLocaleString()} needed` : "";
+        pb.querySelector(".pv b").style.width = pct + "%";
+    }
     const tb = $("fxp-target"), bt = G.bestTarget;
     tb.style.display = bt != null && C.alive(bt) ? "block" : "none";
     if (bt != null) tb.textContent = `🎯 ${C.nameOf(bt)}${prefs.attackKey ? " · " + prefs.attackKey.toUpperCase() : ""}`;

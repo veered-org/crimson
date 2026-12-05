@@ -16,6 +16,7 @@ export default (/** @type {ModUtils} */ { modifyCode, waitForMinification, match
       if (!placeBalanceAbove && __fx.settings.showPlayerDensity) {
         __fx.settings.coloredDensity && (ctx.fillStyle = __fx.utils.textStyleBasedOnDensity(i));
         ctx.fillText(__fx.utils.getDensity(i), x, y + fontSize);
+        if (window.__fxTargetMark === i) { var fxw = ctx.measureText(__fx.utils.getDensity(i)).width, fxa = ctx.textAlign; ctx.textAlign = "left"; ctx.fillText(" 🎯", x + fxw / 2, y + fontSize); ctx.textAlign = fxa; }
         const eliminationEstimate = __fx.settings.showEstimatedEliminationAttack
           ? __fx.utils.getEstimatedEliminationAttack(i, playerData.playerBalances[i] - a4f)
           : "";
@@ -62,6 +63,7 @@ export default (/** @type {ModUtils} */ { modifyCode, waitForMinification, match
         ${placeBalanceAbove} && __fx.settings.showPlayerDensity && (
             __fx.settings.coloredDensity && ($<canvas>.fillStyle = __fx.utils.textStyleBasedOnDensity(___id)),
             $<canvas>.fillText(__fx.utils.getDensity(___id), $<x>, showName ? $<y> + $<fontSize> : $<y>),
+            window.__fxTargetMark === ___id && (function (c, t, px, py) { var w = c.measureText(t).width, al = c.textAlign; c.textAlign = "left"; c.fillText(" 🎯", px + w / 2, py); c.textAlign = al; })($<canvas>, __fx.utils.getDensity(___id), $<x>, showName ? $<y> + $<fontSize> : $<y>),
             eliminationEstimate && $<canvas>.fillText(eliminationEstimate, $<x>, showName ? $<y> + 2 * $<fontSize> : $<y> + $<fontSize>)
         ); }`,
     )

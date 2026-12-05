@@ -417,7 +417,7 @@ function render() {
         if (k !== posKey) { posKey = k; cv.style.left = r.left + "px"; cv.style.top = r.top + "px"; cv.style.width = r.width + "px"; cv.style.height = r.height + "px"; }
     }
     ctx.clearRect(0, 0, cv.width, cv.height);
-    if (!C.inGame() || !prefs.enabled) return;
+    if (!C.inGame() || !prefs.enabled) { window.__fxTargetMark = -1; return; }
     const v = C.view();
     if (!v) return;
     if (prefs.vignette) drawVignette();
@@ -480,16 +480,8 @@ function render() {
             ctx.rect(x, y, size, size);
         }
         ctx.fill();
-        const k = cv.clientWidth ? cv.width / cv.clientWidth : 1;
-        const x = X(target.cx) / k, y = Y(target.cy) / k - 18;
-        const G = tracker.current();
-        const txt = "🎯 Target";
-        if (tag.textContent !== txt) tag.textContent = txt;
-        tag.style.display = x > 0 && y > 0 && x < innerWidth && y < innerHeight ? "block" : "none";
-        const zz = window.__crimsonZoom?.() || 1;
-        tag.style.left = x / zz + "px"; tag.style.top = y / zz + "px";
-        tagShown = true;
-    }
+        window.__fxTargetMark = target.p;   // 🎯 drawn next to their % on the map label (nameRendering patch)
+    } else window.__fxTargetMark = -1;
 
     // "where is this player?" — flash their border for 3.5 s after a leaderboard click
     const loc = window.__crimsonLocate;
