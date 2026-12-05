@@ -45,7 +45,7 @@ var settings = {
   attackPercentageKeybinds: [],
   startingPercentageEnabled: false,
   startingPercentage: 50,
-  hidePropagandaPopup: false,
+  hidePropagandaPopup: true,
   showReplayTimebar: true,
   customQuickEmojisEnabled: false,
   customQuickEmojis: [],

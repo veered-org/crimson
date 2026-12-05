@@ -92,4 +92,16 @@ if (!localStorage.getItem("crimson_keys_v3")) {
     }, 500);
 }
 
+// 12-05: block the propaganda popups (FX setting, now on by default; switch it back in Settings if wanted)
+if (!localStorage.getItem("crimson_propaganda_v1")) {
+    let tries = 0;
+    const t = setInterval(() => {
+        const s = window.__fx?.settings;
+        if (!s && ++tries < 60) return;
+        clearInterval(t);
+        if (s) { s.hidePropagandaPopup = true; localStorage.setItem("fx_settings", JSON.stringify(s)); }
+        localStorage.setItem("crimson_propaganda_v1", "1");
+    }, 500);
+}
+
 window.__crimsonControls = { applySuggested, countryCode, flagEmoji };
