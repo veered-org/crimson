@@ -536,6 +536,7 @@ function render() {
     }
 
     if (auras.length) {
+        const v0 = C.view(), minR = v0 ? Math.min(v0.w, v0.h) / 10 : 100;   // floor so it always shows
         for (const a of auras) {
             const x = X(a.x), y = Y(a.y);
             if (a.bot) {                                   // bots: tiny dot, no heat
@@ -544,14 +545,15 @@ function render() {
                 ctx.fillStyle = `rgba(${a.rgb},.75)`; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
                 continue;
             }
-            const R = a.r0 * (10 + 20 * a.str) * s;        // ×10 unknown … ×30 strongest
+            const R = Math.max(a.r0 * (10 + 20 * a.str), minR * (1 + 1.2 * a.str)) * s;   // ×10 unknown … ×30 strongest, never tiny
             if (x < -R || y < -R || x > cv.width + R || y > cv.height + R) continue;
             const g = ctx.createRadialGradient(x, y, 0, x, y, R);
-            g.addColorStop(0, `rgba(${a.rgb},${0.38 + 0.3 * a.str})`);
-            g.addColorStop(0.45, `rgba(${a.rgb},${0.16 + 0.16 * a.str})`);
+            g.addColorStop(0, `rgba(${a.rgb},${0.55 + 0.3 * a.str})`);
+            g.addColorStop(0.5, `rgba(${a.rgb},${0.3 + 0.2 * a.str})`);
+            g.addColorStop(0.8, `rgba(${a.rgb},${0.1 + 0.1 * a.str})`);
             g.addColorStop(1, `rgba(${a.rgb},0)`);
             ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.fill();
-            if (a.str >= 0.6) { ctx.lineWidth = Math.max(1.5, R * 0.02); ctx.strokeStyle = `rgba(${a.rgb},.85)`; ctx.beginPath(); ctx.arc(x, y, R * 0.4, 0, 7); ctx.stroke(); }
+            if (a.str >= 0.6) { ctx.lineWidth = Math.max(2, R * 0.025); ctx.strokeStyle = `rgba(${a.rgb},.95)`; ctx.beginPath(); ctx.arc(x, y, R * 0.4, 0, 7); ctx.stroke(); }
         }
     }
     if (spawnLayer) {
