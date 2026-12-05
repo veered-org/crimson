@@ -257,11 +257,11 @@ function buildSpawnLayer() {
 }
 
 // spawn phase: an aura around everyone who has picked a start, in their team colour.
-// Size and glow = how strong they are: your scouting record for known players, average for unknown humans, faint for bots.
+// Heat radius = their start size × 10 (unknown) up to × 30 (strongest known); bots get only a tiny dot.
 function strengthOf(p) {
-    if (C.isBot(p)) return 0.35;
+    if (C.isBot(p)) return 0;
     const sk = scouting.skill(scouting.get(C.nameOf(p)));
-    return sk == null ? 0.7 : 0.5 + sk / 100;          // 0.5 .. 1.5
+    return sk == null ? 0 : sk / 100;                  // 0 .. 1
 }
 function buildAuras() {
     const me = C.me(), out = [];
@@ -270,9 +270,10 @@ function buildAuras() {
         const c = centroid(p);
         if (!c) continue;
         const m = /(\d+)\D+(\d+)\D+(\d+)/.exec(colorOf(p) || "");
-        out.push({ x: c.x, y: c.y, str: strengthOf(p), rgb: m ? `${m[1]},${m[2]},${m[3]}` : "200,200,200" });
+        const r0 = Math.max(1.5, Math.sqrt((C.lands()?.[p] || 4) / Math.PI));   // start blob radius (map px)
+        out.push({ x: c.x, y: c.y, r0, bot: C.isBot(p), str: strengthOf(p), rgb: m ? `${m[1]},${m[2]},${m[3]}` : "200,200,200" });
     }
-    return out;
+    return out.sort((a, b) => b.str - a.str);
 }
 
 // rough centre of a player's land from their border pixels (cached 1 s)
@@ -535,16 +536,22 @@ function render() {
     }
 
     if (auras.length) {
-        const v0 = C.view(), base = v0 ? Math.min(v0.w, v0.h) / 22 : 40;
         for (const a of auras) {
-            const R = base * (0.55 + 0.65 * a.str) * s, x = X(a.x), y = Y(a.y);
+            const x = X(a.x), y = Y(a.y);
+            if (a.bot) {                                   // bots: tiny dot, no heat
+                const r = Math.max(1.5, a.r0 * s * 0.9);
+                if (x < -r || y < -r || x > cv.width + r || y > cv.height + r) continue;
+                ctx.fillStyle = `rgba(${a.rgb},.75)`; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+                continue;
+            }
+            const R = a.r0 * (10 + 20 * a.str) * s;        // ×10 unknown … ×30 strongest
             if (x < -R || y < -R || x > cv.width + R || y > cv.height + R) continue;
             const g = ctx.createRadialGradient(x, y, 0, x, y, R);
-            g.addColorStop(0, `rgba(${a.rgb},${Math.min(0.7, 0.42 * a.str)})`);
-            g.addColorStop(0.55, `rgba(${a.rgb},${Math.min(0.35, 0.2 * a.str)})`);
+            g.addColorStop(0, `rgba(${a.rgb},${0.38 + 0.3 * a.str})`);
+            g.addColorStop(0.45, `rgba(${a.rgb},${0.16 + 0.16 * a.str})`);
             g.addColorStop(1, `rgba(${a.rgb},0)`);
             ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.fill();
-            if (a.str >= 1.1) { ctx.lineWidth = Math.max(1.5, R * 0.03); ctx.strokeStyle = `rgba(${a.rgb},.85)`; ctx.beginPath(); ctx.arc(x, y, R * 0.45, 0, 7); ctx.stroke(); }
+            if (a.str >= 0.6) { ctx.lineWidth = Math.max(1.5, R * 0.02); ctx.strokeStyle = `rgba(${a.rgb},.85)`; ctx.beginPath(); ctx.arc(x, y, R * 0.4, 0, 7); ctx.stroke(); }
         }
     }
     if (spawnLayer) {
