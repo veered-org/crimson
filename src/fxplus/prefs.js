@@ -16,7 +16,7 @@ export const prefLabels = {
     borderPressure: "Border pressure", emptyLand: "Empty land", spawnRating: "Spawn rating",
     badges: "Player notes on map", sounds: "Alert sounds",
     smoothMap: "Smooth map", relief: "Terrain relief", vignette: "Vignette", hqMap: "High-quality map", bestTarget: "Highlight best target",
-    arrows: "Incoming-attack arrows", hud: "Top-right panel", uiMenu: "Crimson main menu", uiLeaderboard: "Crimson leaderboard",
+    arrows: "Attack arrows (yours + incoming)", hud: "Top-right panel", uiMenu: "Crimson main menu", uiLeaderboard: "Crimson leaderboard",
     uiBar: "Crimson attack bar", uiMsgs: "Message box", uiEmojiBar: "Emoji bar",
     uiPie: "Crimson team pie chart", uiAttacks: "Crimson attack boxes", teamColors: "Bright team colours",
 };

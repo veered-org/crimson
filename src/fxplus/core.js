@@ -15,6 +15,13 @@ export const isSingle = () => !!getVar("gIsSingleplayer");
 export const isTeamGame = () => !!getVar("gIsTeamGame");
 export const isZombie = () => getVar("gGameType") === 9;
 export const isSpawnPhase = () => !!getVar("gSelectableSpawn");
+// one key per map + size + mode (used for spawn memory)
+export function mapKey() {
+    let n = "";
+    try { n = window[dictionary.mapHolder]?.[dictionary.mapInfo]?.name ?? ""; } catch { }
+    const v = window.__fxView?.();
+    return (n || "map") + "|" + (v ? v.w + "x" + v.h : "?") + "|" + (isZombie() ? "z" : isTeamGame() ? "t" : "f");
+}
 export const balances = () => getVar("playerBalances");
 export const lands = () => getVar("playerTerritories");
 export const names = () => getVar("rawPlayerNames") || [];

@@ -25,6 +25,7 @@ function render() {
     if (prefs.expandKey) rows.push([prefs.expandKey.toUpperCase(), "Expand; no empty land → attack best target"]);
     if (prefs.attackKey) rows.push([prefs.attackKey.toUpperCase(), "Attack the best target"]);
     rows.push(["V", "Hold: strength view (red weak → green strong)"]);
+    rows.push(["T", "Ping the enemy under your mouse (💥 for your team) · also Alt+click"]);
     rows.push(["?", "Show / hide this card"]);
     card.innerHTML = `<h3>Your keys</h3><div class="g">${rows.map(([k, w]) => `<kbd>${k}</kbd><span>${w}</span>`).join("")}</div>`;
 }

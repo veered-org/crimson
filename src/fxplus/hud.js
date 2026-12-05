@@ -251,6 +251,22 @@ tracker.onUpdate(ev => {
 setInterval(() => { if (!tracker.current()) { updateHud(); pushSnapshot(false); } }, 1500);
 
 /* ---------- end-of-game report ---------- */
+// this game vs your previous 10 (same kind of game)
+function trendHtml(r) {
+    const prev = tracker.history().filter(g => g.id !== r.id && !g.replay && g.mode === r.mode && g.duration >= 20).slice(0, 10);
+    if (prev.length < 3) return "";
+    const avg = f => prev.reduce((s, g) => s + f(g), 0) / prev.length;
+    const row = (label, now, before, fmt, lowerBetter) => {
+        const better = lowerBetter ? now < before : now > before, same = Math.abs(now - before) < 1e-9;
+        return `<div class="stat">${label}<b>${fmt(now)} <span style="color:${same ? "#c9b3b8" : better ? "#8dffb6" : "#ff8a80"}">${same ? "=" : better ? "▲" : "▼"}</span></b><small style="opacity:.7">avg ${fmt(before)}</small></div>`;
+    };
+    const wins = prev.filter(g => g.won).length;
+    return `<h3>vs your last ${prev.length}</h3><div class="stats">
+        ${row("Place", r.place / Math.max(1, r.players), avg(g => g.place / Math.max(1, g.players)), x => "top " + Math.max(1, Math.round(100 * x)) + "%", true)}
+        ${row("Peak share", r.peakShare, avg(g => g.peakShare || 0), x => (100 * x).toFixed(1) + "%")}
+        ${row("Idle past peak", r.idleCap || 0, avg(g => g.idleCap || 0), x => C.fmtTime(x), true)}
+        <div class="stat">Wins<b>${wins} of ${prev.length}</b></div></div>`;
+}
 function showReport(r) {
     if (r.replay || r.duration < 20) return;
     report.innerHTML = `
@@ -263,6 +279,7 @@ function showReport(r) {
         <div class="stat">Kills<b>${r.kills.length}</b></div>
         <div class="stat">${r.killedBy ? "Killed by" : "Attacks"}<b>${esc(r.killedBy ?? String(r.attacks))}</b></div>
       </div>
+      ${trendHtml(r)}
       <h3>Coach</h3>
       <ul>${r.coach.map(n => `<li class="${n.level}">${esc(n.text)}</li>`).join("")}</ul>
       <div style="margin-top:10px"><button id="fxp-rep-dash">Full report on dashboard</button><button id="fxp-rep-close">Close</button></div>`;

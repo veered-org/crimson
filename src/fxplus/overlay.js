@@ -18,6 +18,40 @@ let spawnLayer = null;    // { img, k, top: [{x,y,score}] }
 let auras = [];           // spawn phase: { x, y, str, rgb } per player who has picked a start
 let badges = [];
 let target = null;
+const pings = [];   // { p, at }
+
+// team ping: T (or Alt+click) on an enemy sends 💥 onto them for everyone to see
+let mouse = { x: -1, y: -1 };
+document.addEventListener("pointermove", e => { mouse = { x: e.clientX, y: e.clientY }; }, true);
+function ownerAt(cx, cy) {
+    const v = C.view(), d = C.pixels(), base = document.getElementById("canvasA");
+    if (!v || !d || !base) return -1;
+    const r = base.getBoundingClientRect(), k = base.width / Math.max(1, r.width);
+    const mx = Math.floor(((cx - r.left) * k + v.ox) / v.s), my = Math.floor(((cy - r.top) * k + v.oy) / v.s);
+    if (mx < 0 || my < 0 || mx >= v.w || my >= v.h) return -1;
+    const fP = (my * v.w + mx) * 4;
+    return C.isOwned(d, fP) ? C.ownerOf(d, fP) : -1;
+}
+function pingAt(cx, cy) {
+    if (!C.inGame() || C.isReplay() || C.isSpawnPhase() || !C.alive(C.me()) || !window.__fxSendEmojiTo) return false;
+    const p = ownerAt(cx, cy), me = C.me();
+    if (p < 0 || p === me || C.allied(p, me)) return false;
+    const q = window.__fx?.quickEmojis, i = q?.emojiList?.indexOf("💥") ?? -1;
+    if (i < 0) return false;
+    window.__fxSendEmojiTo((q.emojiBaseCode ?? 676) + i, p);
+    pings.push({ p, at: performance.now() }); if (pings.length > 8) pings.shift();
+    return true;
+}
+document.addEventListener("keydown", e => {
+    if (e.ctrlKey || e.metaKey || e.altKey || window.__crimsonKeyListening || (e.key !== "t" && e.key !== "T")) return;
+    const t = e.target;
+    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+    if (pingAt(mouse.x, mouse.y)) { e.preventDefault(); e.stopPropagation(); }
+}, true);
+document.addEventListener("mousedown", e => {
+    if (!e.altKey || e.button !== 0) return;
+    if (pingAt(e.clientX, e.clientY)) { e.preventDefault(); e.stopPropagation(); }
+}, true);
 let strengthLayer = null, strengthAt = 0, strengthHeld = false;
 document.addEventListener("keydown", e => {
     const t = e.target;
@@ -55,7 +89,7 @@ function buildStrengthLayer() {
 
 const COLORS = {
     safe: "rgba(60,220,90,0.85)", even: "rgba(255,210,40,0.9)", danger: "rgba(255,60,50,0.95)",
-    ally: "rgba(80,160,255,0.6)", empty: "rgba(180,255,255,0.7)"
+    ally: "rgba(80,160,255,0.6)", empty: "rgba(180,255,255,0.7)", threat: "rgb(255,40,40)"
 };
 
 function buildBorderLayer() {
@@ -63,7 +97,8 @@ function buildBorderLayer() {
     if (!G || !d || !v || !C.alive(me)) return null;
     const b = C.borders(me), W = v.w, off = [-4 * W, 4, 4 * W, -4];
     const myDen = C.density(me) || 0.1;
-    const buckets = { safe: [], even: [], danger: [], ally: [], empty: [] };
+    const buckets = { safe: [], even: [], danger: [], ally: [], empty: [], threat: [] };
+    const bals = C.balances(), myBal = bals?.[me] || 0;
     const denCache = new Map();
     const step = Math.max(1, Math.floor(b.length / 30000));
     for (let i = 0; i < b.length; i += step) {
@@ -77,8 +112,8 @@ function buildBorderLayer() {
                 if (o === me) continue;
                 if (C.allied(o, me)) { kind = "ally"; break; }
                 let r = denCache.get(o);
-                if (r === undefined) { r = C.density(o) / myDen; denCache.set(o, r); }
-                kind = r < 0.7 ? "safe" : r < 1.3 ? "even" : "danger";
+                if (r === undefined) { r = (bals?.[o] || 0) > myBal ? -1 : C.density(o) / myDen; denCache.set(o, r); }
+                kind = r < 0 ? "threat" : r < 0.7 ? "safe" : r < 1.3 ? "even" : "danger";   // threat: more troops than you in total
             }
         }
         if (kind) buckets[kind].push(fP >> 2);
@@ -118,6 +153,11 @@ function buildEmptyLayer() {
 }
 
 // spawn rating: lots of empty land nearby, few players nearby
+// -1 (bad) .. +1 (great): your result from a past start
+function spawnGrade(m) {
+    const placeScore = m.players > 1 ? 1 - 2 * (m.place - 1) / (m.players - 1) : 0;
+    return Math.max(-1, Math.min(1, m.won ? 1 : 0.6 * placeScore + 2 * Math.min(0.2, m.share || 0)));
+}
 function buildSpawnLayer() {
     const d = C.pixels(), v = C.view();
     if (!d || !v) return null;
@@ -244,6 +284,17 @@ function buildSpawnLayer() {
     };
     const wr = zombie ? 0.25 : 0.6;     // zombie mode: the island matters more than the empty land right around you
     for (const i of cand) score[i] = score[i] * (1 - wr) + reach(i) * wr * (score[i] > 0 ? 1 : 0) * (zombie && max ? max : 1);
+    // your own record on this map: good past starts pull the picks toward them, bad ones push away
+    const mem = tracker.spawnMemory(C.mapKey()).map(m => ({ gx: m.x * gw, gy: m.y * gh, g: spawnGrade(m) }));
+    if (mem.length) {
+        const top0 = Math.max(...cand.map(i => score[i]), 1e-9), rr = (R2 * 1.5) ** 2;
+        for (const i of cand) {
+            const x = i % gw, y = (i - x) / gw;
+            let adj = 0;
+            for (const m of mem) { const d2 = (m.gx - x) ** 2 + (m.gy - y) ** 2; if (d2 < rr) adj += m.g * (1 - d2 / rr); }
+            score[i] = Math.max(0, score[i] + 0.25 * top0 * Math.max(-1.5, Math.min(1.5, adj)));
+        }
+    }
     // top 3 separated spots
     const top = [];
     const idx = cand.slice().sort((a, b) => score[b] - score[a]);
@@ -253,7 +304,7 @@ function buildSpawnLayer() {
         if (top.every(t => (t.gx - x) ** 2 + (t.gy - y) ** 2 > (R2 * R2))) top.push({ gx: x, gy: y, x: x * k + k / 2, y: y * k + k / 2, score: max ? score[i] / max : 0 });
         if (top.length === 3) break;
     }
-    return { img: off, k, top };
+    return { img: off, k, top, mem: tracker.spawnMemory(C.mapKey()).slice(0, 12).map(m => ({ x: m.x * W, y: m.y * H, g: spawnGrade(m), place: m.place, won: m.won })) };
 }
 
 // spawn phase: an aura around everyone who has picked a start, in their team colour.
@@ -455,9 +506,10 @@ function render() {
         for (const pass of [0, 1]) {
             const size = pass ? core : glow;
             ctx.globalAlpha = pass ? (s > 4 ? 0.55 : 0.95) : 0.22;
+            const blink = 0.5 + 0.5 * Math.sin(performance.now() * 2 * Math.PI / 700);
             for (const [kind, pts] of Object.entries(borderLayer.pts)) {
                 if (!pts.length || kind === "empty") continue;
-                ctx.fillStyle = COLORS[kind];
+                ctx.fillStyle = kind === "threat" ? `rgba(255,${Math.round(40 + 180 * blink)},${Math.round(40 + 60 * blink)},${0.55 + 0.45 * blink})` : COLORS[kind];
                 ctx.beginPath();
                 for (let i = 0; i < pts.length; i++) {
                     const p = pts[i], x = X(p % W) + s / 2 - size / 2, y = Y((p / W) | 0) + s / 2 - size / 2;
@@ -506,6 +558,18 @@ function render() {
             pill(X(c.x) - w / 2, Y(c.y) - fs * 2.6, w, fs * 1.7, "rgba(10,60,80,.9)");
             ctx.fillStyle = "#fff"; ctx.fillText(lbl, X(c.x), Y(c.y) - fs * 1.75);
         }
+    }
+
+    // team pings you sent: expanding ring on the target for 3 s
+    for (const pg of pings) {
+        const age = (performance.now() - pg.at) / 3000;
+        if (age > 1) continue;
+        const c = centroid(pg.p);
+        if (!c) continue;
+        const x = X(c.x), y = Y(c.y), r = 18 + 50 * age;
+        ctx.lineWidth = 4; ctx.strokeStyle = `rgba(255,214,64,${1 - age})`;
+        ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke();
+        ctx.beginPath(); ctx.arc(x, y, r * 0.55, 0, 7); ctx.stroke();
     }
 
     // your attacks: gold arrow from you to each target while the attack runs
@@ -579,6 +643,18 @@ function render() {
             g.addColorStop(1, `rgba(${a.rgb},0)`);
             ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.fill();
             if (a.str >= 0.6) { ctx.lineWidth = Math.max(2, R * 0.025); ctx.strokeStyle = `rgba(${a.rgb},.95)`; ctx.beginPath(); ctx.arc(x, y, R * 0.4, 0, 7); ctx.stroke(); }
+        }
+    }
+    if (spawnLayer?.mem?.length) {
+        const r = Math.max(5, 6 * (window.devicePixelRatio || 1));
+        ctx.font = `bold ${Math.round(r * 1.5)}px Lexend, Trebuchet MS`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        for (const m of spawnLayer.mem) {
+            const x = X(m.x), y = Y(m.y);
+            ctx.lineWidth = Math.max(2, r * 0.35);
+            ctx.strokeStyle = m.g > 0.2 ? "rgba(120,255,170,.95)" : m.g < -0.2 ? "rgba(255,90,90,.95)" : "rgba(255,230,140,.9)";
+            ctx.fillStyle = "rgba(10,10,14,.7)";
+            ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = ctx.strokeStyle; ctx.fillText(m.won ? "★" : String(m.place), x, y - r * 1.9);
         }
     }
     if (spawnLayer) {

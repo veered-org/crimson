@@ -16,6 +16,18 @@ let lastReport = null;
 export const current = () => G;
 export const lastGameReport = () => lastReport;
 
+// spawn memory: where you started on each map and how it went
+const SPAWN_KEY = "crimson_spawns";
+export function spawnMemory(key) {
+    try { return (JSON.parse(localStorage.getItem(SPAWN_KEY) || "{}")[key]) || []; } catch { return []; }
+}
+function saveSpawn(key, rec) {
+    let all = {};
+    try { all = JSON.parse(localStorage.getItem(SPAWN_KEY) || "{}") || {}; } catch { }
+    all[key] = [rec, ...(all[key] || [])].slice(0, 30);
+    localStorage.setItem(SPAWN_KEY, JSON.stringify(all));
+}
+
 export function history() {
     try { return JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); } catch { return []; }
 }
@@ -288,6 +300,27 @@ function buildRecommendations() {
     // defense reminder
     const danger = hostile.filter(n => n.bal > bal * 1.2 && n.border > 0).sort((a, b) => b.bal - a.bal)[0];
     if (danger) recs.push({ level: "warn", text: `Keep about ${C.fmt(reserve)} back: ${danger.name} has ${(danger.bal / Math.max(bal, 1)).toFixed(1)}× your troops on your border` });
+
+    // zombie mode: wall up while zombies are stronger, break out through a thin one, help humans under attack
+    if (C.isZombie()) {
+        const z = [];
+        const zs = hostile.filter(n => n.border >= 3).sort((a, b) => b.bal - a.bal), big = zs[0];
+        const myDen = land ? bal / land : 0;
+        if (!zs.length && nextToMe > 0) z.push({ level: "go", text: `No zombies next to you yet: grab the empty land now, while it's free.` });
+        if (big && big.bal > bal * 0.8) {
+            G.bestTarget = null;
+            z.push({ level: "warn", text: `Wall up: ${big.name} has ${C.fmt(big.bal)} on your border. Keep at least ${C.fmt(Math.min(hard || bal, big.bal * 1.1))} home and don't attack zombies yet.` });
+        } else {
+            const thin = zs.filter(n => n.den < myDen * 0.6).sort((a, b) => b.border - a.border)[0];
+            if (thin && fill >= 0.8) {
+                G.bestTarget = thin.p;
+                z.push({ level: "go", text: `Break out: ${thin.name} is thin (${thin.den.toFixed(1)} vs your ${myDen.toFixed(1)} troops/px). Hit it while you're near peak.` });
+            }
+        }
+        const mate = pickTeammate(me);
+        if (mate && /under attack/.test(mate.why) && fill >= 0.5 && !(big && big.bal > bal)) z.push({ level: "go", text: `Help ${C.nameOf(mate.p)}: zombies are hitting them (${mate.why.replace("under attack: ", "")}).` });
+        recs.unshift(...z);
+    }
     return recs;
 }
 
@@ -330,6 +363,17 @@ function sample() {
         }
     }
     G.aliveCount = aliveNow;
+
+    // where you started (first sample after the spawn phase)
+    if (!G.spawnPos && land[me] > 0 && !G.replay) {
+        const v = C.view(), b = C.borders(me);
+        if (v && b.length) {
+            let sx = 0, sy = 0, k = 0;
+            for (let i = 0; i < b.length; i += Math.max(1, b.length >> 9)) { const q = b[i] >> 2; sx += q % v.w; sy += (q / v.w) | 0; k++; }
+            G.spawnPos = { x: sx / k / v.w, y: sy / k / v.h };
+            G.mapKey = C.mapKey();
+        }
+    }
 
     // neighbors (1 Hz)
     if (now - lastNeighborAt > 1000 && land[me] > 0) {
@@ -474,6 +518,8 @@ function finishGame(reason) {
         }
     }
     if (!G.replay) saveHistory(report);
+    if (!G.replay && G.spawnPos && G.mapKey && duration >= 30)
+        saveSpawn(G.mapKey, { x: +G.spawnPos.x.toFixed(4), y: +G.spawnPos.y.toFixed(4), place: report.place, players: startPlayers, share: +report.peakShare.toFixed(4), won: !!won, t: G.startedAt });
     lastReport = report;
     listeners.forEach(fn => fn({ type: "report", report }));
     G = null;
@@ -495,5 +541,5 @@ setInterval(() => {
     } catch (e) { console.error("[fxplus]", e); }
 }, 250);
 
-export const tracker = { onAttack, onUpdate, current, history, lastGameReport, tps: () => tps };
+export const tracker = { onAttack, onUpdate, current, history, lastGameReport, spawnMemory, tps: () => tps };
 export default tracker;

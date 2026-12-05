@@ -4,7 +4,7 @@ import { prefs } from "./prefs.js";
 import { colorOf } from "./leaderboard.js";
 
 const css = `
-#pc-abar { position: fixed; left: 50%; bottom: 0; transform: translateX(-50%); z-index: 6; display: none; align-items: center; gap: 6px;
+#pc-abar { position: fixed; transition: border-color .2s, box-shadow .2s; left: 50%; bottom: 0; transform: translateX(-50%); z-index: 6; display: none; align-items: center; gap: 6px;
   width: min(368px, 56vw); padding: 5px 7px; border-radius: 11px 11px 0 0; border-bottom: none !important; font-family: Lexend, "Trebuchet MS", sans-serif; user-select: none;
   background: linear-gradient(180deg, rgba(40,12,20,.9), rgba(18,6,11,.93)); border: 1px solid rgba(224,71,95,.45); box-shadow: 0 8px 26px rgba(0,0,0,.5); }
 #pc-abar button { all: unset; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; border-radius: 7px; cursor: pointer;
@@ -15,6 +15,10 @@ const css = `
 #pc-abar .lbl { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 11.5px; font-weight: 600; color: #fff;
   text-shadow: 0 1px 3px rgba(0,0,0,.8); font-variant-numeric: tabular-nums; }
 #pc-abar .lbl small { font-weight: 500; opacity: .85; }
+#pc-abar .pay { position: absolute; left: 10px; right: 10px; top: 1px; height: 2px; border-radius: 2px; background: rgba(255,255,255,.08); overflow: hidden; pointer-events: none; }
+#pc-abar .pay i { display: block; height: 100%; width: 0; background: rgba(255,211,92,.55); }
+#pc-abar.payday { border-color: #ffd35c; box-shadow: 0 0 14px rgba(255,211,92,.55), 0 8px 26px rgba(0,0,0,.5); }
+#pc-abar.payday .pay i { background: #ffd35c; }
 #pc-inc { position: fixed; left: 50%; transform: translateX(-50%); z-index: 6; display: none; flex-direction: column; gap: 3px; width: 210px; pointer-events: none;
   font: 600 11px Lexend, "Trebuchet MS", sans-serif; color: #f3e6e8; }
 #pc-inc .r { display: grid; grid-template-columns: 14px 8px 1fr auto; gap: 0 6px; align-items: center; padding: 3px 9px; border-radius: 8px;
@@ -27,7 +31,7 @@ const css = `
 `;
 document.head.appendChild(Object.assign(document.createElement("style"), { textContent: css }));
 const bar = Object.assign(document.createElement("div"), { id: "pc-abar" });
-bar.innerHTML = `<button class="dn" title="Less">−</button><div class="track"><div class="fill"></div><div class="lbl"><span class="tr"></span><small class="pc"></small></div></div><button class="up" title="More">+</button>`;
+bar.innerHTML = `<button class="dn" title="Less">−</button><div class="track"><div class="fill"></div><div class="lbl"><span class="tr"></span><small class="pc"></small></div></div><button class="up" title="More">+</button><div class="pay" title="Land payout: attack right after it"><i></i></div>`;
 const kf = () => window.__fx?.keybindFunctions;
 const repaint = () => kf()?.repaintAttackPercentageBar?.();
 const setPct = v => { kf()?.setAbsolute?.(Math.min(1, Math.max(1 / 1024, v))); repaint(); };
@@ -88,6 +92,7 @@ setInterval(() => {
         inc.style.display = "flex";
     } catch (e) { console.error("[crimson incoming]", e); }
 }, 250);
+const payI = bar.querySelector(".pay i");
 const fill = bar.querySelector(".fill"), trEl = bar.querySelector(".tr"), pcEl = bar.querySelector(".pc");
 let lastKey = "";
 function frame() {
@@ -98,6 +103,10 @@ function frame() {
     bar.style.display = on ? "flex" : "none";
     layout(on);
     if (!on) return;
+    // payout cue: line fills toward the next land payout (every 100 ticks); bar glows gold just after it = best moment to launch
+    const ph = C.tick() % 100, payday = ph < 14;
+    payI.style.width = (payday ? 100 : ph) + "%";
+    if (bar.classList.contains("payday") !== payday) bar.classList.toggle("payday", payday);
     const pct = kf().getAbsolute(), bal = C.balances()[C.me()] || 0;
     const key = pct + ":" + Math.floor(bal * pct);
     if (key === lastKey) return;

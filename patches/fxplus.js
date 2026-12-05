@@ -143,7 +143,7 @@ export default (/** @type {ModUtils} */ modUtils) => {
         // Quick emojis: send one, and read the current 9
         tryHook("emojis", () => {
             const send = modUtils.matchOne(/(\w+)===(\w+)\.(\w+)\?(\w+)\.(\w+)\.(\w+)\((\w+)\):\4\.(\w+)\.(\w+)\(\7,\1\)/g);
-            modUtils.replace(/^/, `window.__fxSendEmoji=function(c){${send[4]}.${send[5]}.${send[6]}(c)};`);
+            modUtils.replace(/^/, `window.__fxSendEmoji=function(c){${send[4]}.${send[5]}.${send[6]}(c)};window.__fxSendEmojiTo=function(c,p){${send[4]}.${send[8]}.${send[9]}(c,p)};`);
             const list = modUtils.matchOne(/for\((\w+)=0;\1<9;\1\+\+\)(\w+)\.push\((\w+)\[\1\]\.(\w+)\);else/g);
             modUtils.replaceOne(/this\.show=function\((\w+),(\w+),(\w+)\)\{var (\w+);if\(/g,
                 `window.__fxQuickEmojis=function(){return ${list[3]}.map(function(x){return x.${list[4]}})},this.show=function($1,$2,$3){var $4;if(`);
