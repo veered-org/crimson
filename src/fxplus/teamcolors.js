@@ -1,0 +1,38 @@
+// Bright team colours on the map (team games). The game calls these while it sets up player colours
+// (hook "teamColors"): fill = a darker shade of the team colour, border = the full bright colour,
+// your own team's border = gold (white if a Yellow team is playing). Player-id bits (low 2 bits) are kept.
+import * as C from "./core.js";
+import { prefs } from "./prefs.js";
+
+// by the game's team colour index: Neutral, Red, Green, Blue, Yellow, Magenta, Cyan, White, Black
+const PAL = [[150, 150, 150], [252, 44, 44], [44, 220, 72], [44, 124, 252], [252, 224, 44], [252, 60, 184], [32, 224, 224], [244, 244, 244], [120, 120, 132]];
+const FILL = [0.8, 0.82, 0.8, 0.82, 0.84, 0.82, 0.8, 0.86, 0.3];
+const GOLD = [252, 212, 64], WHITE = [252, 252, 252];
+const q4 = v => Math.max(0, Math.min(252, Math.round(v))) & ~3;
+
+Object.defineProperty(window, "__fxTeamOn", { get: () => !!(prefs.enabled && prefs.teamColors), configurable: true });
+
+let teamIdx = new Uint8Array(0);
+window.__fxTeamRGB = (ev, m4, p, ad) => {
+    if (!window.__fxTeamOn || !PAL[ev]) return;
+    if (teamIdx.length !== ad.aNj.length) teamIdx = new Uint8Array(ad.aNj.length);
+    teamIdx[p] = ev;
+    // small per-player shade so teammates stay apart (m4 is the game's own random pick, no extra random calls)
+    const f = FILL[ev] + 0.03 * ((m4 % 5) - 2);
+    ad.aNj[p] = q4(PAL[ev][0] * f); ad.aNk[p] = q4(PAL[ev][1] * f); ad.aNl[p] = q4(PAL[ev][2] * f);
+};
+window.__fxTeamEdge = ad => {
+    if (!window.__fxTeamOn) return;
+    const n = ad.aNj.length, used = new Set(), me = C.me();
+    for (let p = 0; p < n; p++) used.add(teamIdx[p]);
+    const mine = me >= 0 && me < n ? teamIdx[me] : -1;
+    const myEdge = !used.has(4) ? GOLD : !used.has(7) ? WHITE : null;
+    for (let p = 0; p < n; p++) {
+        const ev = teamIdx[p], c = (myEdge && ev === mine && ev !== 0) ? myEdge : PAL[ev];
+        if (!c) continue;
+        // keep the 2 low bits the game stores in each channel
+        ad.aNn[p] = q4(c[0]) | (ad.aNj[p] & 3); ad.aNo[p] = q4(c[1]) | (ad.aNk[p] & 3); ad.aNp[p] = q4(c[2]) | (ad.aNl[p] & 3);
+    }
+};
+// same colours for Crimson's own drawings (pie chart)
+export const teamCss = ev => window.__fxTeamOn && PAL[ev] ? `rgb(${PAL[ev].join(",")})` : null;

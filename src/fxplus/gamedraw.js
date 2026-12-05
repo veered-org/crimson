@@ -3,6 +3,7 @@
 import * as C from "./core.js";
 import { prefs } from "./prefs.js";
 import { colorOf } from "./leaderboard.js";
+import { teamCss } from "./teamcolors.js";
 
 const FONT = 'Lexend, "Trebuchet MS", sans-serif';
 const CRIMSON = "#E0475F", GOLD = "#ffd640", INK = "#f3e6e8";
@@ -114,7 +115,7 @@ window.__fxPie = (ctx, d) => {
                 const out = s.t === mine ? size * 0.035 : 0, mid = (s.a0 + s.a1) / 2;
                 const ox = Math.cos(mid) * out, oy = Math.sin(mid) * out;
                 x.beginPath(); x.arc(cx + ox, cy + oy, R - (out ? 0 : size * 0.02), s.a0, s.a1); x.arc(cx + ox, cy + oy, r, s.a1, s.a0, true); x.closePath();
-                x.fillStyle = d.color(s.t); x.fill();
+                x.fillStyle = (d.cidx && teamCss(d.cidx(s.t))) || d.color(s.t); x.fill();
                 x.lineWidth = Math.max(1.5, size * 0.014); x.strokeStyle = s.t === mine ? GOLD : "rgba(18,6,11,.95)"; x.stroke();
                 if (s.f >= 0.08) {
                     const lr = (R + r) / 2, fs = Math.round(size * 0.085);

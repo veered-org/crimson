@@ -84,6 +84,21 @@ export default (/** @type {ModUtils} */ modUtils) => {
                 "$1if(window.__fxHideLb)return;$2");
         });
 
+        // Bright team colours (map): Crimson palette per team colour, no fade to grey, bright borders, your team edged.
+        // Only colours change: the player-id bits in each pixel and the game's random-number calls stay exactly the same.
+        tryHook("teamColors", () => {
+            const hdr = modUtils.matchOne(/for\(var (\w+)=(\w+)\.\1,(\w+)=(\w+)\.\3,(\w+)=\4\.\5,(\w+)=\4\.\6,(\w+)=(\w+)\.\w+-1;0<=\7;\7--\)\{var (\w+)=\1\[\7\],(\w+)=/g);
+            const ad = hdr[4], aE = hdr[8], ev = hdr[9], m4 = hdr[10], aC = hdr[7];
+            modUtils.replaceOne(new RegExp("(" + hdr[6] + "\\[" + aC + "\\]=\\w+\\[" + ev + "\\]\\[2\\]\\+" + m4 + "\\*\\w+\\[" + ev + "\\]\\[2\\])\\}", "g"),
+                `$1;window.__fxTeamRGB&&window.__fxTeamRGB(${ev},${m4},${aC},${ad})}`);
+            // the fade toward grey: off for team games
+            modUtils.replaceOne(/(\w+)\[(\w+)\]\+=(\w+)\((\w+)-\1\[\2\],2\),(\w+)\[\2\]\+=\3\(\4-\5\[\2\],2\),(\w+)\[\2\]\+=\3\(\4-\6\[\2\],2\)/g,
+                `$1[$2]+=$3($4-$1[$2],${aE}.il&&window.__fxTeamOn?1e9:2),$5[$2]+=$3($4-$5[$2],${aE}.il&&window.__fxTeamOn?1e9:2),$6[$2]+=$3($4-$6[$2],${aE}.il&&window.__fxTeamOn?1e9:2)`);
+            // after the game derives border / highlight colours: bright borders
+            modUtils.replaceOne(/(\w+\[\w+\]=Math\.min\(\w+\+88,252\+\(3&\w+\)\)\)\}\}\(\))(\},this\.\w+=function\(\w+\)\{var \w+=\w+\.\w+;return)/g,
+                `$1,${aE}.il&&window.__fxTeamEdge&&window.__fxTeamEdge(${ad})$2`);
+        });
+
         // Team pie chart: Crimson draws it (card, donut) at the bottom left, just above the exit button
         tryHook("pie", () => {
             const exit = modUtils.matchOne(/\):\w+\.drawImage\(\w+,\w+\.gap,(\w+)\.(\w+)\)\},this\.\w+=function\(\w+\)\{return 0!==/g);
@@ -92,7 +107,7 @@ export default (/** @type {ModUtils} */ modUtils) => {
             const cnt = modUtils.matchOne(/(\w+)=(\w+)\.(\w+);0<=\1;\1--\)(\w+)\+=(\w+)\[\1\],0===\5\[\1\]&&/g);
             const [, land, bj, fj] = ado, [, , adx, lW] = adm, [, , aE, a1G] = cnt;
             modUtils.replaceOne(/this\.(\w+)=function\(\)\{(\w+)\.(\w+)&&\(\2\.(\w+)\?(\w+)\.drawImage\((\w+),(\w+)\.gap,\7\.gap\):\5\.drawImage\(\6,\7\.gap,(\w+)\+2\*\7\.gap\)\)\}/g,
-                `this.$1=function(){$2.$3&&(window.__fxPie&&!$2.$4&&window.__fxPie($5,{land:${land},n:${aE}.${a1G},color:function(t){return ${bj}.${adx}[${bj}.${lW}[t]]},team:function(p){return ${bj}.${fj}[p]},x:$7.gap,bottom:${exit[1]}.${exit[2]}-$7.gap,size:$6.height,top:$8+2*$7.gap})||($2.$4?$5.drawImage($6,$7.gap,$7.gap):$5.drawImage($6,$7.gap,$8+2*$7.gap)))}`);
+                `this.$1=function(){$2.$3&&(window.__fxPie&&!$2.$4&&window.__fxPie($5,{land:${land},n:${aE}.${a1G},color:function(t){return ${bj}.${adx}[${bj}.${lW}[t]]},cidx:function(t){return ${bj}.${lW}[t]},team:function(p){return ${bj}.${fj}[p]},x:$7.gap,bottom:${exit[1]}.${exit[2]}-$7.gap,size:$6.height,top:$8+2*$7.gap})||($2.$4?$5.drawImage($6,$7.gap,$7.gap):$5.drawImage($6,$7.gap,$8+2*$7.gap)))}`);
         });
 
         // Attack boxes (top middle): Crimson draws each one in the same spot and size, so the game's buttons still line up
