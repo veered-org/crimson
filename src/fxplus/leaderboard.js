@@ -2,32 +2,33 @@
 import * as C from "./core.js";
 import { prefs } from "./prefs.js";
 import scouting from "./scouting.js";
+import { teamColorOf } from "./teamcolors.js";
 
 const css = `
-#pc-lb { position: fixed; left: 8px; top: 8px; width: 190px; z-index: 18; display: none; font: 10.5px/1.15 Lexend, "Trebuchet MS", sans-serif; color: #f3e6e8;
+#pc-lb { position: fixed; left: 8px; top: 8px; width: 215px; z-index: 18; display: none; font: 11.5px/1.2 Lexend, "Trebuchet MS", sans-serif; color: #f3e6e8;
   background: linear-gradient(180deg, rgba(36,10,18,.88), rgba(18,6,11,.9)); border: 1px solid rgba(179,18,46,.5); border-radius: 9px; padding: 5px 6px 4px;
   box-shadow: 0 4px 12px rgba(0,0,0,.4); }
 #pc-lb .hd { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px; }
-#pc-lb .hd b { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: #E0475F; }
+#pc-lb .hd b { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #E0475F; }
 #pc-lb .tabs { display: flex; gap: 3px; }
 #pc-lb .tabs button { all: unset; cursor: pointer; font-size: 9.5px; padding: 1px 5px; border-radius: 5px; color: #c9b3b8; }
 #pc-lb .tabs button.on { background: rgba(179,18,46,.5); color: #fff; }
 #pc-lb .r[data-p] { cursor: pointer; }
 #pc-lb .r[data-p]:hover { background: rgba(255,255,255,.06); }
-#pc-lb .r { display: grid; grid-template-columns: 13px 7px 1fr auto; gap: 0 4px; align-items: center; padding: 1px 3px; border-radius: 5px; border-left: 2px solid transparent; }
+#pc-lb .r { display: grid; grid-template-columns: 16px 9px 1fr auto; gap: 0 5px; align-items: center; padding: 2px 3px; border-radius: 5px; border-left: 2px solid transparent; }
 #pc-lb .r.me { background: rgba(224,71,95,.22); }
 #pc-lb .r.ally { border-left-color: #5aa0ff; }
 #pc-lb .r.gap { margin-top: 2px; border-top: 1px dashed rgba(255,255,255,.12); padding-top: 2px; }
-#pc-lb .n { color: #8d7d82; font-size: 9.5px; text-align: right; font-variant-numeric: tabular-nums; }
-#pc-lb .dot { width: 7px; height: 7px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.35); }
+#pc-lb .n { color: #8d7d82; font-size: 10px; text-align: right; font-variant-numeric: tabular-nums; }
+#pc-lb .dot { width: 9px; height: 9px; border-radius: 3px; box-shadow: 0 0 0 1px rgba(255,255,255,.3); }
 #pc-lb .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 #pc-lb .bot .nm { color: #9b8a8f; font-weight: 400; }
 #pc-lb .tag { font-size: 8.5px; font-weight: 600; letter-spacing: .06em; color: #9b8a8f; border: 1px solid rgba(155,138,143,.45); border-radius: 4px; padding: 0 3px; margin-left: 4px; vertical-align: 1px; }
 #pc-lb .tag.good { color: #8dffb6; border-color: rgba(80,220,130,.5); }
 #pc-lb .tag.bad { color: #ff8a80; border-color: rgba(255,110,100,.5); }
 #pc-lb .tag.strong { color: #ffd35c; border-color: rgba(255,211,92,.5); }
-#pc-lb .v { font-size: 10px; font-variant-numeric: tabular-nums; color: #d9c3c7; }
-#pc-lb .bar { grid-column: 3 / 5; height: 2px; border-radius: 2px; background: rgba(255,255,255,.08); margin-top: 1px; overflow: hidden; }
+#pc-lb .v { font-size: 11px; font-variant-numeric: tabular-nums; color: #d9c3c7; }
+#pc-lb .bar { grid-column: 3 / 5; height: 3px; border-radius: 2px; background: rgba(255,255,255,.08); margin-top: 1px; overflow: hidden; }
 #pc-lb .bar i { display: block; height: 100%; border-radius: 3px; }
 `;
 document.head.appendChild(Object.assign(document.createElement("style"), { textContent: css }));
@@ -49,6 +50,8 @@ box.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
 
 const colorCache = new Map();
 export function colorOf(p) {
+    const tc = teamColorOf(p);
+    if (tc) return tc;
     const c = colorCache.get(p);
     if (c && performance.now() - c.t < 5000) return c.v;
     let v = "#888";
@@ -107,7 +110,7 @@ setInterval(() => {
         let ids = C.alivePlayers();
         if (filter === "humans") ids = ids.filter(p => !C.isBot(p) || p === me);
         ids.sort((a, b) => land[b] - land[a]);
-        const N = 5, top = ids.slice(0, N), myRank = ids.indexOf(me);
+        const N = 12, top = ids.slice(0, N), myRank = ids.indexOf(me);
         const rows = top.map((p, i) => [p, i + 1]);
         if (myRank >= N) rows.push([me, myRank + 1, true]);
         const max = Math.max(1, land[ids[0]] || 1);

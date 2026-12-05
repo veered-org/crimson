@@ -14,9 +14,9 @@ Object.defineProperty(window, "__fxTeamOn", { get: () => !!(prefs.enabled && pre
 
 let teamIdx = new Uint8Array(0);
 window.__fxTeamRGB = (ev, m4, p, ad) => {
-    if (!window.__fxTeamOn || !PAL[ev]) return;
     if (teamIdx.length !== ad.aNj.length) teamIdx = new Uint8Array(ad.aNj.length);
     teamIdx[p] = ev;
+    if (!window.__fxTeamOn || !PAL[ev]) return;
     // small per-player shade so teammates stay apart (m4 is the game's own random pick, no extra random calls)
     const f = FILL[ev] + 0.03 * ((m4 % 5) - 2);
     ad.aNj[p] = q4(PAL[ev][0] * f); ad.aNk[p] = q4(PAL[ev][1] * f); ad.aNl[p] = q4(PAL[ev][2] * f);
@@ -33,6 +33,12 @@ window.__fxTeamEdge = ad => {
         // keep the 2 low bits the game stores in each channel
         ad.aNn[p] = q4(c[0]) | (ad.aNj[p] & 3); ad.aNo[p] = q4(c[1]) | (ad.aNk[p] & 3); ad.aNp[p] = q4(c[2]) | (ad.aNl[p] & 3);
     }
+};
+// a player's team colour for Crimson's lists (leaderboard / attack dots): Black shows as near-black
+export const teamColorOf = p => {
+    if (!window.__fxTeamOn || !C.isTeamGame() || p >= teamIdx.length) return null;
+    const ev = teamIdx[p];
+    return ev === 8 ? "rgb(40,40,48)" : PAL[ev] && ev ? `rgb(${PAL[ev].join(",")})` : null;
 };
 // same colours for Crimson's own drawings (pie chart)
 export const teamCss = ev => window.__fxTeamOn && PAL[ev] ? `rgb(${PAL[ev].join(",")})` : null;

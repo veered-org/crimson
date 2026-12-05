@@ -3,9 +3,9 @@ import * as C from "./core.js";
 import { prefs } from "./prefs.js";
 
 const css = `
-#pc-msgs { position: fixed; right: 10px; width: 220px; z-index: 19; display: none; flex-direction: column; gap: 3px;
-  font: 11.5px/1.3 Lexend, "Trebuchet MS", sans-serif; pointer-events: none; }
-#pc-msgs .m { padding: 4px 8px; border-radius: 8px; background: rgba(18,6,11,.82); border: 1px solid rgba(179,18,46,.3); color: #f3e6e8;
+#pc-msgs { position: fixed; right: 10px; width: 154px; z-index: 19; display: none; flex-direction: column; gap: 3px;
+  font: 10.5px/1.3 Lexend, "Trebuchet MS", sans-serif; pointer-events: none; }
+#pc-msgs .m { padding: 3px 6px; border-radius: 8px; background: rgba(18,6,11,.82); border: 1px solid rgba(179,18,46,.3); color: #f3e6e8;
   overflow-wrap: anywhere; transition: opacity .35s; }
 #pc-msgs .m.in { animation: pcMsgIn .3s ease-out; }
 #pc-msgs .m.out { opacity: 0; }

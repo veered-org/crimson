@@ -6,24 +6,24 @@ import { prefs, setPref, prefLabels } from "./prefs.js";
 import { escapeHtml as esc } from "../utils.js";
 
 const css = `
-#fxp-hud{position:fixed;right:10px;top:10px;width:220px;pointer-events:auto;z-index:20;font:12px Lexend,"Trebuchet MS",sans-serif;color:#eef;
+#fxp-hud{position:fixed;right:10px;top:10px;width:154px;pointer-events:auto;z-index:20;font:12px Lexend,"Trebuchet MS",sans-serif;color:#eef;
  background:rgba(8,12,28,.74);border:1px solid rgba(255,255,255,.25);border-radius:8px;padding:8px 9px;display:none;user-select:none}
 #fxp-hud .row{display:flex;justify-content:space-between;align-items:center;gap:6px;margin:2px 0}
 #fxp-hud .bar{height:9px;background:rgba(255,255,255,.12);border-radius:5px;overflow:hidden;margin:3px 0 5px}
 #fxp-hud .bar>div{height:100%;background:linear-gradient(90deg,#8E0E24,#E0475F 70%,#ffd35c);transition:width .3s}
 #fxp-hud .big{font-weight:bold;font-size:13px}
-#fxp-hud{font-family:Lexend,"Trebuchet MS",sans-serif!important;background:linear-gradient(180deg,rgba(36,10,18,.88),rgba(18,6,11,.9))!important;border:1px solid rgba(179,18,46,.5)!important;border-radius:12px!important;padding:9px 11px!important;box-shadow:0 6px 20px rgba(0,0,0,.45)}
-#fxp-hud .lab{color:#c9b3b8;font-size:12px}#fxp-hud b{font-size:14px;color:#fff}
+#fxp-hud{font-family:Lexend,"Trebuchet MS",sans-serif!important;background:linear-gradient(180deg,rgba(36,10,18,.88),rgba(18,6,11,.9))!important;border:1px solid rgba(179,18,46,.5)!important;border-radius:12px!important;padding:7px 8px!important;box-shadow:0 6px 20px rgba(0,0,0,.45)}
+#fxp-hud .lab{color:#c9b3b8;font-size:11px}#fxp-hud b{font-size:13px;color:#fff}
 #fxp-hud .sub{font-size:11.5px;color:#c9b3b8;margin-top:-2px}
-#fxp-hud b.tr{font-size:17px;font-variant-numeric:tabular-nums}#fxp-hud b.tr.cap{color:#ffd35c}
+#fxp-hud b.tr{font-size:15px;font-variant-numeric:tabular-nums}#fxp-hud b.tr.cap{color:#ffd35c}
 #fxp-hud .ticks{display:grid;grid-template-columns:repeat(10,1fr);gap:2px;margin:3px 0 7px}
 #fxp-hud .ticks i{height:9px;border-radius:3px;background:rgba(255,255,255,.12)}
 #fxp-hud .ticks i.on{background:linear-gradient(90deg,#8E0E24,#E0475F)}#fxp-hud .ticks.pay i{background:#ffd35c}
 #fxp-hud #fxp-tfill{height:100%;background:linear-gradient(90deg,#8E0E24,#E0475F 70%,#ffd35c);transition:width .2s}
-#fxp-hud .xp{margin-top:6px;padding:5px 8px;border-radius:8px;text-align:center;font-weight:600;font-size:13px;background:rgba(255,255,255,.06)}
+#fxp-hud .xp{margin-top:5px;padding:4px 5px;border-radius:8px;text-align:center;font-weight:600;font-size:11.5px;background:rgba(255,255,255,.06)}
 #fxp-hud .xp.go{background:rgba(40,160,90,.25);color:#8dffb6;border:1px solid rgba(80,220,130,.45)}
-#fxp-hud .peace{all:unset;box-sizing:border-box;display:block;width:100%;margin-top:6px;padding:6px 8px;border-radius:8px;text-align:center;cursor:pointer;font:600 13px Lexend,sans-serif;color:#fff;background:linear-gradient(180deg,#4f8fd9,#2a5fa8);border:1px solid #8fbaf0}#fxp-hud .peace:hover{filter:brightness(1.15)}
-#fxp-hud .tgt{all:unset;box-sizing:border-box;display:block;width:100%;margin-top:5px;padding:5px 8px;border-radius:8px;cursor:pointer;font:500 12px Lexend,sans-serif;color:#ffe9a8;background:rgba(150,12,36,.45);border:1px solid rgba(255,214,64,.55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#fxp-hud .tgt:hover{background:rgba(196,18,46,.7)}
+#fxp-hud .peace{all:unset;box-sizing:border-box;display:block;width:100%;margin-top:6px;padding:4px 5px;border-radius:8px;text-align:center;cursor:pointer;font:600 11.5px Lexend,sans-serif;color:#fff;background:linear-gradient(180deg,#4f8fd9,#2a5fa8);border:1px solid #8fbaf0}#fxp-hud .peace:hover{filter:brightness(1.15)}
+#fxp-hud .tgt{all:unset;box-sizing:border-box;display:block;width:100%;margin-top:5px;padding:4px 6px;border-radius:8px;cursor:pointer;font:500 11px Lexend,sans-serif;color:#ffe9a8;background:rgba(150,12,36,.45);border:1px solid rgba(255,214,64,.55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#fxp-hud .tgt:hover{background:rgba(196,18,46,.7)}
 #fxp-hud .icons{display:flex;gap:4px;margin-top:6px}#fxp-hud .icons button{all:unset;flex:1;text-align:center;cursor:pointer;padding:3px 0;border-radius:7px;font-size:14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08)}#fxp-hud .icons button:hover{background:rgba(179,18,46,.45)}
 #fxp-hud .xp.wait{color:#ffd35c}#fxp-hud .xp.info{color:#c9b3b8}#fxp-hud .xp.warn{color:#ff8a80}
 #fxp-hud .go{color:#7dff9a}#fxp-hud .wait{color:#ffd35c}#fxp-hud .warn,#fxp-hud .high{color:#ff7a6e}#fxp-hud .info{color:#aac4ff}
