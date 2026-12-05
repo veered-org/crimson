@@ -110,10 +110,22 @@ export default (/** @type {ModUtils} */ modUtils) => {
                 `this.$1=function(){$2.$3&&(window.__fxPie&&!$2.$4&&window.__fxPie($5,{land:${land},n:${aE}.${a1G},color:function(t){return ${bj}.${adx}[${bj}.${lW}[t]]},cidx:function(t){return ${bj}.${lW}[t]},team:function(p){return ${bj}.${fj}[p]},x:$7.gap,bottom:${exit[1]}.${exit[2]}-$7.gap,size:$6.height,top:$8+2*$7.gap})||($2.$4?$5.drawImage($6,$7.gap,$7.gap):$5.drawImage($6,$7.gap,$8+2*$7.gap)))}`);
         });
 
-        // Attack boxes: Crimson can set where the column starts (window.__fxAtkY, canvas px); the game's clicks use the same spot
-        tryHook("attackBoxesY", () => modUtils.replaceOne(
-            /function (\w+)\((\w+)\)\{return Math\.floor\(2\*(\w+)\.gap\+\((\w+)\.(\w+)\(\)\?[^)]*?:0\)\+\4\.\w+\+\2\*\(1\.3\*(\w+)\)\)\}/g,
-            (m, f, a, bf, aV, aCg, a0y) => m.replace("{return ", `{return window.__fxAtkY!=null&&!${aV}.${aCg}()?Math.floor(window.__fxAtkY+${a}*(1.3*${a0y})):`)));
+        // Attack boxes: Crimson can place the column (window.__fxAtkPos(i, step, count) -> canvas y); the game's clicks use the same spot
+        tryHook("attackBoxesY", () => {
+            const list = modUtils.matchOne(/function \w+\(\w+\)\{return \w+\.\w+\(\)\?\w+\.\w+-(\w+)\[\w+\]\.canvas\.width-/g)[1];
+            modUtils.replaceOne(
+                /function (\w+)\((\w+)\)\{return Math\.floor\(2\*(\w+)\.gap\+\((\w+)\.(\w+)\(\)\?[^)]*?:0\)\+\4\.\w+\+\2\*\(1\.3\*(\w+)\)\)\}/g,
+                (m, f, a, bf, aV, aCg, a0y) => m.replace("{return ", `{return window.__fxAtkPos&&!${aV}.${aCg}()&&window.__fxAtkPos(${a},1.3*${a0y},${list}.length)!=null?Math.floor(window.__fxAtkPos(${a},1.3*${a0y},${list}.length)):`));
+        });
+
+        // Every player's land attacks (count / target / troops), for Crimson's "attacking you" list
+        tryHook("attackData", () => {
+            const gs = modUtils.matchOne(/(\w+)=(\w+)\.(\w+)\(\w+\.\w+\),function\(\w+,\1\)\{if\(\w+!==\1\)return 1;/g);
+            const gx = modUtils.matchOne(/if\(\w+\[\w+\]\.\w+!==(\w+)\.(\w+)\(\w+\.\w+,\w+\)\)return 1;return\}/g);
+            const gy = modUtils.matchOne(/(\w+)=(\w+)\.(\w+)\(\w+\.\w+,\w+\),\w+\(\1=\{/g);
+            const ae = gs[2];
+            modUtils.replace(/^/, `window.__fxAtkData={count:function(p){return ${ae}.${gs[3]}(p)},target:function(p,i){return ${gx[1]}.${gx[2]}(p,i)},troops:function(p,i){return ${gy[2]}.${gy[3]}(p,i)}};`);
+        });
 
         // Attack boxes (top middle): Crimson draws each one in the same spot and size, so the game's buttons still line up
         tryHook("attackBoxes", () => {
