@@ -508,6 +508,31 @@ function render() {
         }
     }
 
+    // your attacks: gold arrow from you to each target while the attack runs
+    const AD = window.__fxAtkData;
+    if (AD && prefs.arrows !== false && C.alive(C.me())) {
+        const me = C.me(), myC = centroid(me), now = performance.now(), n = AD.count(me) || 0;
+        for (let i = 0; i < n && myC; i++) {
+            const t = AD.target(me, i), tr = AD.troops(me, i);
+            if (t == null || t === me || !C.alive(t)) continue;           // empty land: no arrow
+            const tc = centroid(t);
+            if (!tc) continue;
+            const x1 = X(myC.x), y1 = Y(myC.y), x2 = X(tc.x), y2 = Y(tc.y), dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1;
+            const ex = x2 - dx / L * 14, ey = y2 - dy / L * 14;
+            ctx.strokeStyle = "rgba(255,211,92,.85)"; ctx.lineWidth = 4; ctx.setLineDash([10, 6]); ctx.lineDashOffset = -now / 40;
+            ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(ex, ey); ctx.stroke(); ctx.setLineDash([]);
+            const ang = Math.atan2(dy, dx), h = 16;
+            ctx.fillStyle = "#ffd35c";
+            ctx.beginPath(); ctx.moveTo(ex + Math.cos(ang) * h * .6, ey + Math.sin(ang) * h * .6);
+            ctx.lineTo(ex - Math.cos(ang - .5) * h, ey - Math.sin(ang - .5) * h); ctx.lineTo(ex - Math.cos(ang + .5) * h, ey - Math.sin(ang + .5) * h); ctx.fill();
+            const fs = Math.round(12 * (window.devicePixelRatio || 1));
+            ctx.font = `bold ${fs}px Lexend, Trebuchet MS`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+            const lbl = "➜ " + C.fmt(tr), w = ctx.measureText(lbl).width + 14;
+            pill((x1 + x2) / 2 - w / 2, (y1 + y2) / 2 - fs * .8, w, fs * 1.6, "rgba(110,80,10,.9)");
+            ctx.fillStyle = "#fff"; ctx.fillText(lbl, (x1 + x2) / 2, (y1 + y2) / 2 + 1);
+        }
+    }
+
     // incoming attacks: red arrow from the attacker to you for 4 s
     const inc = tracker.current()?.incoming;
     if (inc && inc.length && prefs.arrows !== false) {
