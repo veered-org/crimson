@@ -1,5 +1,5 @@
 window.__fxHooks = ["view", "pixels", "income", "attacks", "borders", "gfx", "noStoreLinks", "noWatermark", "hqBackground", "expand", "leaderboard", "hideLeaderboard", "teamColors", "pie", "attackBoxesY", "attackData", "attackBoxes", "emojis",
-	"emojiPicker", "hideBalance", "hideStats", "messages", "peace", "hideBar"
+	"emojiPicker", "hideBalance", "hideStats", "messages", "peace", "peaceVotes", "hideBar"
 ];
 window.__fxPeace = {
 	state: function() {
@@ -3028,7 +3028,11 @@ function a2b() {
 	}, this.show = function(mO, mP, a31) {
 		var aC;
 		if (a2l = mO, a2m = mP, a2h = a31 || 0, this.ib = !0, a2j = [], 0 === a2h) {
-			for (aC = 0; aC < 9; aC++) a2j.push(a2i[aC].sL);
+			var fxf = window.__fxEmojiFirst && window.__fxEmojiFirst();
+			if (fxf && fxf.length)
+				for (aC = 0; aC < fxf.length; aC++) a2j.push(fxf[aC]);
+			else
+				for (aC = 0; aC < 9; aC++) a2j.push(a2i[aC].sL);
 			if (window.__fxEmojiExtra)
 				for (var fxq = ak.px.a2r; fxq < a2k.length && a2j.length < 9 + window.__fxEmojiExtra; fxq++) a2j.indexOf(a2k[fxq]) < 0 && a2j.push(a2k[fxq])
 		} else {
@@ -3046,7 +3050,7 @@ function a2b() {
 			mO = bO.j0(bO.gC(mO - oC + .5 * gap, a2c), 0, 9);
 			if ((mO += 10 * bO.j0(bO.gC(mP - oD + .5 * gap, a2c), 0, 9)) >= a2j.length) return aM.ug(), !0;
 			mP = a2j[mO];
-			if (1024 === mP) return this.show(a2l, a2m, a2h + 1), !0;
+			if (1024 !== mP && window.__fxEmojiUsed && window.__fxEmojiUsed(mP), 1024 === mP) return this.show(a2l, a2m, a2h + 1), !0;
 			! function(sL) {
 				if (!__fx.settings.customQuickEmojisEnabled) {
 					for (var aC = 0; aC < 9; aC++) a2i[aC].lE = Math.floor(.99 * a2i[aC].lE);
@@ -4960,6 +4964,10 @@ function cz() {
 				.kt), bO.gC(bO.j0(aDG.aDU - aDG.aDV * gD, aDG.aDS, aDG.aDT), 10)), gD = bO.gC(gD * em, 100), aD0[0] = Math.max(gD, 1)) : 8 === aE.lR ? aD0[0] = Math.max(bO.gC(aDG.aDW * em, 100), 1) : aD0[0] = Math.max(bO.gC(aDG.aDX * em, 100), 1),
 			aD0[1] = Math.max(em - aD0[0], 1)
 	}
+	var fxVoteSelf = this;
+	window.__fxVote = function() {
+		return [aCz[0], aD0[0], aCz[1], aD0[1], !!fxVoteSelf.ib]
+	};
 
 	function a4J() {
 		aD4 = bi.l6(), aC4 = !0, aD2 = aCy = 0, aD1 = [], ax.ib = !1, aO.a4F(247), aCz[0] = aCz[1] = 0, aO.a8g(673)
@@ -8061,6 +8069,13 @@ function ck() {
 		aRC && __fx.settings.showPlayerDensity && (
 			__fx.settings.coloredDensity && (iu.fillStyle = __fx.utils.textStyleBasedOnDensity(___id)),
 			iu.fillText(__fx.utils.getDensity(___id), fs, showName ? fu + fontSize : fu),
+			window.__fxTargetMark === ___id && (function(c, t, px, py) {
+				var w = c.measureText(t).width,
+					al = c.textAlign;
+				c.textAlign = "left";
+				c.fillText(" 🎯", px + w / 2, py);
+				c.textAlign = al;
+			})(iu, __fx.utils.getDensity(___id), fs, showName ? fu + fontSize : fu),
 			eliminationEstimate && iu.fillText(eliminationEstimate, fs, showName ? fu + 2 * fontSize : fu + fontSize)
 		);
 	}
@@ -8070,9 +8085,10 @@ function ck() {
 			aRc = bD.pf.a3N(ah.hn[aC] - a7q);
 
 		function drawDensity() {
-			var eliminationEstimate;
-			!aRC && __fx.settings.showPlayerDensity && (__fx.settings.coloredDensity && (iu.fillStyle = __fx.utils.textStyleBasedOnDensity(aC)), iu.fillText(__fx.utils.getDensity(aC), aRQ, aRR + fontSize), eliminationEstimate = __fx.settings
-				.showEstimatedEliminationAttack ? __fx.utils.getEstimatedEliminationAttack(aC, ah.hn[aC] - a7q) : "") && iu.fillText(eliminationEstimate, aRQ, aRR + 2 * fontSize)
+			var fxa, fxw;
+			!aRC && __fx.settings.showPlayerDensity && (__fx.settings.coloredDensity && (iu.fillStyle = __fx.utils.textStyleBasedOnDensity(aC)), iu.fillText(__fx.utils.getDensity(aC), aRQ, aRR + fontSize), window.__fxTargetMark === aC && (fxw = iu
+					.measureText(__fx.utils.getDensity(aC)).width, fxa = iu.textAlign, iu.textAlign = "left", iu.fillText(" 🎯", aRQ + fxw / 2, aRR + fontSize), iu.textAlign = fxa), fxw = __fx.settings.showEstimatedEliminationAttack ? __fx.utils
+				.getEstimatedEliminationAttack(aC, ah.hn[aC] - a7q) : "") && iu.fillText(fxw, aRQ, aRR + 2 * fontSize)
 		}
 		a7q ? (em = iu.fillStyle, iu.fillStyle = aRV(fontSize, 2 + aRS % 2), iu.fillText(aRc, aRQ, aRR), iu.fillStyle = em) : aRS >> 1 & 1 ? (iu.lineWidth = .05 * fontSize, iu.strokeStyle = aRV(fontSize, aRS % 2), iu.strokeText(aRc, aRQ, aRR)) : (1 <
 			aRS && (iu.lineWidth = .12 * fontSize, iu.strokeStyle = aRV(fontSize, aRS), iu.strokeText(aRc, aRQ, aRR)), iu.fillText(aRc, aRQ, aRR)), drawDensity()
