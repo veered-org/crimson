@@ -3,6 +3,7 @@ import * as C from "./core.js";
 import tracker from "./tracker.js";
 import scouting from "./scouting.js";
 import { prefs } from "./prefs.js";
+import { colorOf } from "./leaderboard.js";
 
 const base = document.getElementById("canvasA");
 const cv = document.createElement("canvas");
@@ -14,6 +15,7 @@ const ctx = cv.getContext("2d");
 let borderLayer = null;   // { pts: { red: Int32Array, ... } } in map coords
 let emptyLayer = null;    // offscreen canvas of grid tint
 let spawnLayer = null;    // { img, k, top: [{x,y,score}] }
+let auras = [];           // spawn phase: { x, y, str, rgb } per player who has picked a start
 let badges = [];
 let target = null;
 let strengthLayer = null, strengthAt = 0, strengthHeld = false;
@@ -254,6 +256,25 @@ function buildSpawnLayer() {
     return { img: off, k, top };
 }
 
+// spawn phase: an aura around everyone who has picked a start, in their team colour.
+// Size and glow = how strong they are: your scouting record for known players, average for unknown humans, faint for bots.
+function strengthOf(p) {
+    if (C.isBot(p)) return 0.35;
+    const sk = scouting.skill(scouting.get(C.nameOf(p)));
+    return sk == null ? 0.7 : 0.5 + sk / 100;          // 0.5 .. 1.5
+}
+function buildAuras() {
+    const me = C.me(), out = [];
+    for (const p of C.alivePlayers()) {
+        if (p === me) continue;
+        const c = centroid(p);
+        if (!c) continue;
+        const m = /(\d+)\D+(\d+)\D+(\d+)/.exec(colorOf(p) || "");
+        out.push({ x: c.x, y: c.y, str: strengthOf(p), rgb: m ? `${m[1]},${m[2]},${m[3]}` : "200,200,200" });
+    }
+    return out;
+}
+
 // rough centre of a player's land from their border pixels (cached 1 s)
 const cents = new Map();
 function centroid(p) {
@@ -342,12 +363,12 @@ function pill(x, y, w, h, fill) {
 let lastBorder = 0, lastEmptyStamp = 0, lastSpawn = 0, lastBadges = 0;
 function refresh() {
     const now = performance.now();
-    if (!C.inGame()) { borderLayer = emptyLayer = spawnLayer = null; badges = []; return; }
+    if (!C.inGame()) { borderLayer = emptyLayer = spawnLayer = null; badges = []; auras = []; return; }
     if (C.isSpawnPhase()) {
-        if (prefs.spawnRating && now - lastSpawn > 1500) { lastSpawn = now; spawnLayer = buildSpawnLayer(); }
+        if (prefs.spawnRating && now - lastSpawn > 1500) { lastSpawn = now; spawnLayer = buildSpawnLayer(); auras = buildAuras(); }
         borderLayer = emptyLayer = null;
     } else {
-        spawnLayer = null;
+        spawnLayer = null; auras = [];
         if (prefs.borderPressure && now - lastBorder > 500) { lastBorder = now; borderLayer = buildBorderLayer(); }
         const el = tracker.current()?.emptyLand;
         if (prefs.emptyLand && el && el.at !== lastEmptyStamp) { lastEmptyStamp = el.at; emptyLayer = buildEmptyLayer(); }
@@ -521,9 +542,21 @@ function render() {
         }
     }
 
+    if (auras.length) {
+        const v0 = C.view(), base = v0 ? Math.min(v0.w, v0.h) / 22 : 40;
+        for (const a of auras) {
+            const R = base * (0.55 + 0.65 * a.str) * s, x = X(a.x), y = Y(a.y);
+            if (x < -R || y < -R || x > cv.width + R || y > cv.height + R) continue;
+            const g = ctx.createRadialGradient(x, y, 0, x, y, R);
+            g.addColorStop(0, `rgba(${a.rgb},${Math.min(0.7, 0.42 * a.str)})`);
+            g.addColorStop(0.55, `rgba(${a.rgb},${Math.min(0.35, 0.2 * a.str)})`);
+            g.addColorStop(1, `rgba(${a.rgb},0)`);
+            ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.fill();
+            if (a.str >= 1.1) { ctx.lineWidth = Math.max(1.5, R * 0.03); ctx.strokeStyle = `rgba(${a.rgb},.85)`; ctx.beginPath(); ctx.arc(x, y, R * 0.45, 0, 7); ctx.stroke(); }
+        }
+    }
     if (spawnLayer) {
         ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
-        ctx.drawImage(spawnLayer.img, X(0), Y(0), spawnLayer.img.width * spawnLayer.k * s, spawnLayer.img.height * spawnLayer.k * s);
         const r = Math.max(10, 14 * (window.devicePixelRatio || 1));
         ctx.font = `bold ${Math.round(r)}px Lexend, Trebuchet MS`;
         ctx.textAlign = "center"; ctx.textBaseline = "middle";
