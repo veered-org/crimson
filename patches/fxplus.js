@@ -149,6 +149,15 @@ export default (/** @type {ModUtils} */ modUtils) => {
                 `window.__fxQuickEmojis=function(){return ${list[3]}.map(function(x){return x.${list[4]}})},this.show=function($1,$2,$3){var $4;if(`);
         });
 
+        // Emoji picker (click your own land): smaller emojis (window.__fxEmojiScale) and more on the first page (window.__fxEmojiExtra)
+        tryHook("emojiPicker", () => {
+            modUtils.replaceOne(/(\w+)=Math\.floor\(\((\w+\.\w+\.\w+\(\))\?\.075:\.0468\)\*(\w+\.\w+)\),(\w+)=Math\.floor\(\1\/3\)/g,
+                "$1=Math.floor(($2?.075:.0468)*$3*(window.__fxEmojiScale||1)),$4=Math.floor($1/3)");
+            const skip = modUtils.matchOne(/for\(\w+=0;\w+<(\w+\.\w+\.\w+);\w+\+\+\)(\w+)\.push\(\w+\.\w+\.\w+-\1\+\w+\)/g);
+            modUtils.replaceOne(/for\((\w+)=0;\1<9;\1\+\+\)(\w+)\.push\((\w+)\[\1\]\.(\w+)\);else\{/g, (m, aC, a2j, a2i, sL) =>
+                `{for(${aC}=0;${aC}<9;${aC}++)${a2j}.push(${a2i}[${aC}].${sL});if(window.__fxEmojiExtra)for(var fxq=${skip[1]};fxq<${skip[2]}.length&&${a2j}.length<9+window.__fxEmojiExtra;fxq++)${a2j}.indexOf(${skip[2]}[fxq])<0&&${a2j}.push(${skip[2]}[fxq])}else{`);
+        });
+
         // Top troop box and stats panel: Crimson draws its own versions
         tryHook("hideBalance", () => modUtils.replaceOne(
             /(this\.\w+=function\(\)\{)(0===(\w+)\.(\w+)\[(\w+)\.(\w+)\]\|\|\5\.(\w+)\|\|2===\3\.(\w+)\[\5\.\6\]\|\|(\w+)\.drawImage\()/g,

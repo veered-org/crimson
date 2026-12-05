@@ -86,3 +86,7 @@ setInterval(() => {
         } else Object.assign(bar.style, { display: "grid", left: gap / s + "px", top: (gap + (window.__fxLbH || window.__fxLbW * 1.105) + gap * 0.6) / s + "px", width: window.__fxLbW / s + "px" });
     } catch (e) { console.error("[crimson emojibar]", e); }
 }, 300);
+
+// emoji picker when you click your own land: half-size emojis, 2 rows of 10 (9 quick + 10 more + "more" button)
+window.__fxEmojiScale = 0.5;
+window.__fxEmojiExtra = 10;
