@@ -28,7 +28,9 @@ const css = `
 #pc-lb .tag { font-size: 8.5px; font-weight: 600; letter-spacing: .06em; color: #9b8a8f; border: 1px solid rgba(155,138,143,.45); border-radius: 4px; padding: 0 3px; margin-left: 4px; vertical-align: 1px; }
 #pc-lb .tag.good { color: #8dffb6; border-color: rgba(80,220,130,.5); }
 #pc-lb .tag.bad { color: #ff8a80; border-color: rgba(255,110,100,.5); }
-#pc-lb .tag.strong { color: #ffd35c; border-color: rgba(255,211,92,.5); }
+#pc-lb .tag.strong { color: #ff7a85; border-color: rgba(255,110,120,.6); }
+#pc-lb .tag.avg { color: #ffd35c; border-color: rgba(255,211,92,.5); }
+#pc-lb .tag.weak { color: #8dffb6; border-color: rgba(80,220,130,.5); }
 #pc-lb .v { font-size: 11px; font-variant-numeric: tabular-nums; color: #d9c3c7; }
 #pc-lb .bar { grid-column: 3 / 5; height: 3px; border-radius: 2px; background: rgba(255,255,255,.08); margin-top: 1px; overflow: hidden; }
 #pc-lb .bar i { display: block; height: 100%; border-radius: 3px; }
@@ -101,7 +103,7 @@ function mark(p) {
     if (!b) return "";
     if (b.tag === "good") return '<span class="tag good">★</span>';
     if (b.tag === "bad") return '<span class="tag bad">✗</span>';
-    if (b.skill !== null && b.skill >= 60) return '<span class="tag strong">STRONG</span>';
+    if (b.level) return `<span class="tag ${b.level}">${b.level} ${b.skill}</span>`;
     return "";
 }
 

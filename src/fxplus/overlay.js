@@ -375,7 +375,7 @@ function buildBadges() {
         const n = sn.get(p);
         if (!n) continue;
         const b = scouting.badge(C.nameOf(p));
-        if (b && b.text) out.push({ x: sx.get(p) / n, y: sy.get(p) / n, text: b.text, danger: b.danger, tag: b.tag });
+        if (b && b.text) out.push({ x: sx.get(p) / n, y: sy.get(p) / n, text: b.text, danger: b.danger, tag: b.tag, level: b.level });
     }
     return out;
 }
@@ -673,15 +673,15 @@ function render() {
                 ctx.fillStyle = `rgba(${a.rgb},.75)`; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
                 continue;
             }
-            const R = Math.max(a.r0 * (10 + 20 * a.str), minR * (1 + 1.2 * a.str)) * s;   // ×10 unknown … ×30 strongest, never tiny
+            const R = 4 * Math.max(a.r0 * (10 + 20 * a.str), minR * (1 + 1.2 * a.str)) * s;   // 4× (12-09): ×40 unknown … ×120 strongest
             if (x < -R || y < -R || x > cv.width + R || y > cv.height + R) continue;
             const g = ctx.createRadialGradient(x, y, 0, x, y, R);
-            g.addColorStop(0, `rgba(${a.rgb},${0.55 + 0.3 * a.str})`);
-            g.addColorStop(0.5, `rgba(${a.rgb},${0.3 + 0.2 * a.str})`);
-            g.addColorStop(0.8, `rgba(${a.rgb},${0.1 + 0.1 * a.str})`);
+            const a0 = 0.45 + 0.3 * a.str;                 // soft, gaussian-like falloff
+            for (const [t, f] of [[0, 1], [0.12, 0.9], [0.25, 0.7], [0.4, 0.46], [0.55, 0.27], [0.7, 0.13], [0.85, 0.045]])
+                g.addColorStop(t, `rgba(${a.rgb},${(a0 * f).toFixed(3)})`);
             g.addColorStop(1, `rgba(${a.rgb},0)`);
             ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.fill();
-            if (a.str >= 0.6) { ctx.lineWidth = Math.max(2, R * 0.025); ctx.strokeStyle = `rgba(${a.rgb},.95)`; ctx.beginPath(); ctx.arc(x, y, R * 0.4, 0, 7); ctx.stroke(); }
+            if (a.str >= 0.6) { ctx.lineWidth = Math.max(2, R * 0.008); ctx.strokeStyle = `rgba(${a.rgb},.9)`; ctx.beginPath(); ctx.arc(x, y, R * 0.1, 0, 7); ctx.stroke(); }
         }
     }
     if (spawnLayer?.mem?.length) {
@@ -720,7 +720,9 @@ function render() {
             const x = X(b.x), y = Y(b.y) + fs * 1.6;
             if (x < 0 || y < 0 || x > cv.width || y > cv.height) continue;
             const w = ctx.measureText(b.text).width + 16;
-            pill(x - w / 2, y - 3, w, fs + 7, b.tag === "bad" ? "rgba(70,70,70,0.85)" : b.danger ? "rgba(140,22,22,0.88)" : "rgba(18,36,80,0.85)");
+            pill(x - w / 2, y - 3, w, fs + 7, b.tag === "bad" ? "rgba(70,70,70,0.85)" : b.tag === "good" ? "rgba(140,22,22,0.88)"
+                : b.level === "strong" ? "rgba(160,20,32,0.9)" : b.level === "weak" ? "rgba(20,110,60,0.88)" : b.level === "avg" ? "rgba(140,100,10,0.88)"
+                : b.danger ? "rgba(140,22,22,0.88)" : "rgba(18,36,80,0.85)");
             ctx.fillStyle = "#fff";
             ctx.fillText(b.text, x, y);
         }

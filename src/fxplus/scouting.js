@@ -44,12 +44,13 @@ export function badge(name) {
     const parts = [];
     if (r.tag === "good") parts.push("★ good");
     else if (r.tag === "bad") parts.push("✗ bad");
-    else if (s !== null) parts.push(s >= 60 ? "★ strong" : s <= 20 ? "weak" : "avg");
+    const level = s === null ? null : s >= 60 ? "strong" : s <= 20 ? "weak" : "avg";
+    if (r.tag !== "good" && r.tag !== "bad" && level) parts.push((level === "strong" ? "★ strong " : level + " ") + s);
     if (r.killedMe) parts.push("killed you " + r.killedMe + "×");
     else if (r.attacksOnMe >= 3) parts.push("hit you " + r.attacksOnMe + "×");
     if (r.note) parts.push(r.note.slice(0, 24));
     const danger = r.tag === "bad" ? false : (r.tag === "good" || (s ?? 0) >= 60 || r.killedMe > 0);
-    return { text: parts.join(" · "), danger, games: r.games, skill: s, tag: r.tag };
+    return { text: parts.join(" · "), danger, games: r.games, skill: s, tag: r.tag, level };
 }
 
 export function setTag(name, tag) { const r = rec(name); if (r) { r.tag = tag; save(); } }
