@@ -325,17 +325,46 @@ function strengthOf(p) {
     const sk = scouting.skill(scouting.get(C.nameOf(p)));
     return sk == null ? 0 : sk / 100;                  // 0 .. 1
 }
+// one soft region per human: each map cell belongs to whoever reaches it most strongly (distance ÷ their radius),
+// so neighbouring hazes meet at a border instead of overlapping; a stronger (known) player's radius is bigger, so their border sits further out
+function heatImage(list, W, H) {
+    const k = Math.max(1, Math.ceil(Math.sqrt(W * H / 50000))), gw = Math.ceil(W / k), gh = Math.ceil(H / k);
+    const off = document.createElement("canvas"); off.width = gw; off.height = gh;
+    const o = off.getContext("2d"), img = o.createImageData(gw, gh), px = img.data;
+    const n = list.length, xs = new Float64Array(n), ys = new Float64Array(n), inv = new Float64Array(n), a0 = new Float64Array(n), rgb = [];
+    list.forEach((a, i) => { xs[i] = a.x / k; ys[i] = a.y / k; inv[i] = 1 / Math.max(1e-6, (a.R / k) ** 2); a0[i] = (a.me ? 0.5 : 1) * (0.45 + 0.3 * a.str); rgb.push(a.rgb.split(",").map(Number)); });
+    const e3 = Math.exp(-3);
+    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
+        let best = -1, bt = 1, bt2 = 1e9;
+        for (let i = 0; i < n; i++) {
+            const dx = x + 0.5 - xs[i], dy = y + 0.5 - ys[i], t = (dx * dx + dy * dy) * inv[i];
+            if (t < bt) { bt2 = Math.min(bt2, bt); bt = t; best = i; } else if (t < bt2) bt2 = t;
+        }
+        if (best < 0) continue;
+        // fade out toward the border with the next player's region (ratio → 1 at the border)
+        const edge = Math.min(1, (1 - Math.sqrt(bt / Math.max(bt, bt2))) / 0.18), soft = edge * edge * (3 - 2 * edge);
+        const f = soft * (Math.exp(-3 * bt) - e3) / (1 - e3), q = (y * gw + x) * 4, c = rgb[best];
+        px[q] = c[0]; px[q + 1] = c[1]; px[q + 2] = c[2]; px[q + 3] = Math.round(255 * a0[best] * f);
+    }
+    o.putImageData(img, 0, 0);
+    return { img: off, k };
+}
+window.__fxHeatImage = heatImage;   // for offline tests
+let heat = null;
 function buildAuras() {
     const me = C.me(), out = [];
+    const v0 = C.view(), minR = v0 ? Math.min(v0.w, v0.h) / 10 : 100;
     for (const p of C.alivePlayers()) {
-        if (p === me) continue;
         const c = centroid(p);
         if (!c) continue;
         const m = /(\d+)\D+(\d+)\D+(\d+)/.exec(colorOf(p) || "");
         const r0 = Math.max(1.5, Math.sqrt((C.lands()?.[p] || 4) / Math.PI));   // start blob radius (map px)
-        out.push({ x: c.x, y: c.y, r0, bot: C.isBot(p), str: strengthOf(p), rgb: m ? `${m[1]},${m[2]},${m[3]}` : "200,200,200" });
+        const str = strengthOf(p);
+        out.push({ x: c.x, y: c.y, r0, bot: C.isBot(p), me: p === me, str, rgb: m ? `${m[1]},${m[2]},${m[3]}` : "200,200,200",
+            R: 4 * Math.max(r0 * (10 + 20 * str), minR * (1 + 1.2 * str)) });   // ×40 unknown … ×120 strongest
     }
-    return out.sort((a, b) => b.str - a.str);
+    heat = v0 ? heatImage(out.filter(a => !a.bot), v0.w, v0.h) : null;
+    return out;
 }
 
 // rough centre of a player's land from their border pixels (cached 1 s)
@@ -426,12 +455,12 @@ function pill(x, y, w, h, fill) {
 let lastBorder = 0, lastEmptyStamp = 0, lastSpawn = 0, lastBadges = 0;
 function refresh() {
     const now = performance.now();
-    if (!C.inGame()) { borderLayer = emptyLayer = spawnLayer = null; badges = []; auras = []; return; }
+    if (!C.inGame()) { borderLayer = emptyLayer = spawnLayer = heat = null; badges = []; auras = []; return; }
     if (C.isSpawnPhase()) {
         if (prefs.spawnRating && now - lastSpawn > 1500) { lastSpawn = now; spawnLayer = buildSpawnLayer(); auras = buildAuras(); }
         borderLayer = emptyLayer = null;
     } else {
-        spawnLayer = null; auras = [];
+        spawnLayer = heat = null; auras = [];
         if (prefs.borderPressure && now - lastBorder > 500) { lastBorder = now; borderLayer = buildBorderLayer(); }
         const el = tracker.current()?.emptyLand;
         if (prefs.emptyLand && el && el.at !== lastEmptyStamp) { lastEmptyStamp = el.at; emptyLayer = buildEmptyLayer(); }
@@ -664,24 +693,20 @@ function render() {
     }
 
     if (auras.length) {
-        const v0 = C.view(), minR = v0 ? Math.min(v0.w, v0.h) / 10 : 100;   // floor so it always shows
+        if (heat) {
+            ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+            ctx.drawImage(heat.img, X(0), Y(0), heat.img.width * heat.k * s, heat.img.height * heat.k * s);
+        }
         for (const a of auras) {
             const x = X(a.x), y = Y(a.y);
             if (a.bot) {                                   // bots: tiny dot, no heat
                 const r = Math.max(1.5, a.r0 * s * 0.9);
                 if (x < -r || y < -r || x > cv.width + r || y > cv.height + r) continue;
                 ctx.fillStyle = `rgba(${a.rgb},.75)`; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
-                continue;
+            } else if (a.str >= 0.6) {                     // strong known player: small ring at their start
+                const r = Math.max(6, a.r0 * s * 3);
+                ctx.lineWidth = 2; ctx.strokeStyle = `rgba(${a.rgb},.9)`; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke();
             }
-            const R = 4 * Math.max(a.r0 * (10 + 20 * a.str), minR * (1 + 1.2 * a.str)) * s;   // 4× (12-09): ×40 unknown … ×120 strongest
-            if (x < -R || y < -R || x > cv.width + R || y > cv.height + R) continue;
-            const g = ctx.createRadialGradient(x, y, 0, x, y, R);
-            const a0 = 0.45 + 0.3 * a.str;                 // soft, gaussian-like falloff
-            for (const [t, f] of [[0, 1], [0.12, 0.9], [0.25, 0.7], [0.4, 0.46], [0.55, 0.27], [0.7, 0.13], [0.85, 0.045]])
-                g.addColorStop(t, `rgba(${a.rgb},${(a0 * f).toFixed(3)})`);
-            g.addColorStop(1, `rgba(${a.rgb},0)`);
-            ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.fill();
-            if (a.str >= 0.6) { ctx.lineWidth = Math.max(2, R * 0.008); ctx.strokeStyle = `rgba(${a.rgb},.9)`; ctx.beginPath(); ctx.arc(x, y, R * 0.1, 0, 7); ctx.stroke(); }
         }
     }
     if (spawnLayer?.mem?.length) {
