@@ -525,6 +525,11 @@ function finishGame(reason) {
     G = null;
 }
 
+// closing or reloading the tab mid-game still records it (players, your report, spawn memory)
+window.addEventListener("pagehide", () => {
+    try { if (G && C.inGame() && !C.isSpawnPhase()) { finishGame("left"); scouting.flush(); } } catch (e) { console.error("[fxplus]", e); }
+});
+
 /* ---------- main loop ---------- */
 
 setInterval(() => {

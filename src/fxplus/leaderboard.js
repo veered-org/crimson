@@ -2,6 +2,7 @@
 import * as C from "./core.js";
 import { prefs } from "./prefs.js";
 import scouting from "./scouting.js";
+import rating from "./rating.js";
 import { teamColorOf } from "./teamcolors.js";
 
 const css = `
@@ -30,6 +31,7 @@ const css = `
 #pc-lb .tag.bad { color: #ff8a80; border-color: rgba(255,110,100,.5); }
 #pc-lb .tag.strong { color: #ff7a85; border-color: rgba(255,110,120,.6); }
 #pc-lb .tag.avg { color: #ffd35c; border-color: rgba(255,211,92,.5); }
+#pc-lb .tag.guess { border-style: dashed; opacity: .85; }
 #pc-lb .tag.weak { color: #8dffb6; border-color: rgba(80,220,130,.5); }
 #pc-lb .v { font-size: 11px; font-variant-numeric: tabular-nums; color: #d9c3c7; }
 #pc-lb .bar { grid-column: 3 / 5; height: 3px; border-radius: 2px; background: rgba(255,255,255,.08); margin-top: 1px; overflow: hidden; }
@@ -99,11 +101,11 @@ function renderTeams(me, land, bal) {
 
 // your notes on this player: ★ good / ✗ bad / strong (from past games)
 function mark(p) {
-    const b = scouting.badge(C.nameOf(p));
+    const b = rating.badgeFor(p);
     if (!b) return "";
     if (b.tag === "good") return '<span class="tag good">★</span>';
     if (b.tag === "bad") return '<span class="tag bad">✗</span>';
-    if (b.level) return `<span class="tag ${b.level}">${b.level} ${b.skill}</span>`;
+    if (b.level) return `<span class="tag ${b.level}${b.sure ? "" : " guess"}">${b.level} ${b.skill}${b.sure ? "" : "?"}</span>`;
     return "";
 }
 

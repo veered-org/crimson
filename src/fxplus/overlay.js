@@ -2,6 +2,7 @@
 import * as C from "./core.js";
 import tracker from "./tracker.js";
 import scouting from "./scouting.js";
+import rating from "./rating.js";
 import { prefs } from "./prefs.js";
 import { colorOf } from "./leaderboard.js";
 
@@ -321,9 +322,8 @@ function buildSpawnLayer() {
 // spawn phase: an aura around everyone who has picked a start, in their team colour.
 // Heat radius = their start size × 10 (unknown) up to × 30 (strongest known); bots get only a tiny dot.
 function strengthOf(p) {
-    if (C.isBot(p)) return 0;
-    const sk = scouting.skill(scouting.get(C.nameOf(p)));
-    return sk == null ? 0 : sk / 100;                  // 0 .. 1
+    const rt = rating.ratingOf(p, { live: false });   // spawn phase: your records + clan
+    return rt ? rt.skill / 100 : 0;                    // 0 .. 1
 }
 // one soft region per human: each map cell belongs to whoever reaches it most strongly (distance ÷ their radius),
 // so neighbouring hazes meet at a border instead of overlapping; a stronger (known) player's radius is bigger, so their border sits further out
@@ -388,7 +388,7 @@ function buildBadges() {
     const d = C.pixels(), v = C.view(), G = tracker.current();
     if (!d || !v || !G) return [];
     const out = [];
-    const players = C.alivePlayers().filter(p => p !== C.me() && !C.isBot(p) && scouting.get(C.nameOf(p)));
+    const players = C.alivePlayers().filter(p => p !== C.me() && !C.isBot(p));
     if (!players.length) return out;
     const want = new Set(players);
     const W = v.w, H = v.h, k = Math.max(1, Math.ceil(Math.sqrt(W * H / 120000)));
@@ -403,7 +403,7 @@ function buildBadges() {
     for (const p of players) {
         const n = sn.get(p);
         if (!n) continue;
-        const b = scouting.badge(C.nameOf(p));
+        const b = rating.badgeFor(p);
         if (b && b.text) out.push({ x: sx.get(p) / n, y: sy.get(p) / n, text: b.text, danger: b.danger, tag: b.tag, level: b.level });
     }
     return out;
