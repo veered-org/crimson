@@ -1,3 +1,4 @@
+import gamelog from "./gamelog.js";
 // FX Plus entry
 import "./gfx.js";
 import "./uiscale.js";
@@ -21,5 +22,5 @@ import hud from "./hud.js";
 import { prefs, setPref } from "./prefs.js";
 
 window.__fx = window.__fx || {};
-window.__fx.plus = { onAttack: tracker.onAttack, tracker, scouting, overlay, hud, prefs, setPref };
+window.__fx.plus = { onAttack: tracker.onAttack, tracker, scouting, overlay, hud, prefs, setPref, gamelog };
 console.log("Crimson loaded; hooks:", (window.__fxHooks || []).join(", "));

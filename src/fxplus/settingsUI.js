@@ -251,7 +251,11 @@ function build() {
     }
     const dashBtn = Object.assign(document.createElement("button"), { textContent: "📊 Open dashboard" });
     dashBtn.onclick = () => window.__fx?.plus?.hud?.openDashboard?.();
-    const wrap = document.createElement("div"); wrap.append(dashBtn);
+    const winsBtn = Object.assign(document.createElement("button"), { textContent: "📈 What wins" });
+    winsBtn.onclick = () => window.__fx?.plus?.hud?.showWhatWins?.();
+    const expBtn = Object.assign(document.createElement("button"), { textContent: "⬇ Export games" });
+    expBtn.onclick = async () => { expBtn.disabled = true; try { const n = await window.__fx?.plus?.gamelog?.exportAll?.(); expBtn.textContent = `⬇ Exported ${n ?? 0} games`; } finally { expBtn.disabled = false; } };
+    const wrap = document.createElement("div"); wrap.style.cssText = "display:flex;gap:6px;flex-wrap:wrap"; wrap.append(dashBtn, winsBtn, expBtn);
     pendant.nodes.push(wrap);
     groups.unshift(pendant);
     const gmGroup = { name: "Game menu", cls: "pc-gmpane", nodes: GAME_MENU.flatMap(([title, items]) => [

@@ -2,6 +2,7 @@
 import * as C from "./core.js";
 import tracker from "./tracker.js";
 import scouting from "./scouting.js";
+import gamelog from "./gamelog.js";
 import { prefs, setPref, prefLabels } from "./prefs.js";
 import { escapeHtml as esc } from "../utils.js";
 
@@ -268,6 +269,23 @@ function trendHtml(r) {
         ${(() => { const po = prev.filter(g => g.opening); return r.opening && po.length >= 3 ? row("Opening", r.opening.score, po.reduce((s, g) => s + g.opening.score, 0) / po.length, x => String(Math.round(x))) : ""; })()}
         <div class="stat">Wins<b>${wins} of ${prev.length}</b></div></div>`;
 }
+// what wins: first-minute habits vs opening score, over every opening logged
+function whatWinsHtml() {
+    const w = gamelog.whatWins();
+    if (w.openings < 10) return `<h3>What wins</h3><p style="opacity:.75">${w.openings} openings logged so far; the table fills in after a few games.</p>`;
+    const f = x => x == null ? "–" : String(Math.round(x));
+    return `<h3>What wins <small style="opacity:.6;font-weight:400">${w.openings} openings · ${w.games} games</small></h3>
+      <table style="width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed">${w.features.map(ft => `
+        <tr><td colspan="4" style="padding:6px 0 2px;color:#e9c46a">${ft.label}</td></tr>
+        <tr>${ft.buckets.map(b => `<td style="padding:3px 4px;border-radius:6px;${b.label === ft.best ? "background:rgba(141,255,182,.16);" : ""}${b.label === ft.you ? "outline:1px dashed #e9c46a;" : ""}">${b.label}<br><b>${f(b.score)}</b> <small style="opacity:.6">n${b.n}</small></td>`).join("")}</tr>`).join("")}
+      </table><p style="opacity:.6;font-size:11px;margin:4px 0 0">Number = average opening score. Green = best. Dashed = you, most often.</p>`;
+}
+export function showWhatWins() {
+    ensureAttached();
+    report.innerHTML = `${whatWinsHtml()}<div style="margin-top:10px"><button id="fxp-rep-close">Close</button></div>`;
+    report.style.display = "block";
+    $("fxp-rep-close").onclick = () => report.style.display = "none";
+}
 function showReport(r) {
     if (r.replay || r.duration < 20) return;
     report.innerHTML = `
@@ -284,10 +302,11 @@ function showReport(r) {
       ${trendHtml(r)}
       <h3>Coach</h3>
       <ul>${r.coach.map(n => `<li class="${n.level}">${esc(n.text)}</li>`).join("")}</ul>
+      <details><summary style="cursor:pointer;margin-top:8px">What wins</summary>${whatWinsHtml()}</details>
       <div style="margin-top:10px"><button id="fxp-rep-dash">Full report on dashboard</button><button id="fxp-rep-close">Close</button></div>`;
     report.style.display = "block";
     $("fxp-rep-close").onclick = () => report.style.display = "none";
     $("fxp-rep-dash").onclick = () => { report.style.display = "none"; openDashboard(); };
 }
 
-export default { openDashboard };
+export default { openDashboard, showWhatWins };

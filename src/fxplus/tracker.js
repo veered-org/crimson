@@ -2,6 +2,7 @@
 // and writes the post-game report + replay-coach notes + scouting records.
 import * as C from "./core.js";
 import scouting from "./scouting.js";
+import gamelog from "./gamelog.js";
 
 const HISTORY_KEY = "fxp_history";
 const listeners = new Set();
@@ -56,6 +57,7 @@ function newGame() {
         hits: [], jointUntil: -1,
         spawnSeen: false,
         firstAttackAt: new Float64Array(n).fill(-1), opening: null,
+        log: [],                   // every attack: [t*10, attacker, target (-1 = empty land), troops, % of their troops, % of their cap]
     };
     G.aliveCount = C.alivePlayers().length;
 }
@@ -85,6 +87,12 @@ function onAttack(attacker, troops, target) {
     if (target < G.n) { G.lastAttacker[target] = attacker; G.lastAttackAt[target] = t; }
     if (attacker === me) G.myLastAttackAt = t;
     if (G.firstAttackAt[attacker] < 0) G.firstAttackAt[attacker] = t;
+    if (G.log.length < 60000) {
+        const ls = G.samples[G.samples.length - 1];
+        const bal = Math.max(1, ls ? ls.bal[attacker] : (C.balances()?.[attacker] || 0) + troops);
+        const soft = Math.max(1, C.softCap(attacker) || 1);
+        G.log.push([Math.round(t * 10), attacker, target >= G.n ? -1 : target, troops, Math.round(100 * Math.min(1, troops / bal)), Math.round(100 * bal / soft)]);
+    }
     const neutral = target >= G.n;
     // joining forces: you and a teammate hitting the same enemy within 15 s (usually a good move)
     if (!neutral && C.allied(attacker, me) && !C.allied(target, me) && !G.replay) {
@@ -474,7 +482,24 @@ function computeOpening() {
     return { at, n: order.length, medLand: mLand, best: order[0], list, mine: { idle: c.idleCap, unused: c.unusedLand } };
 }
 
-function openingNotes(o) {
+// how each human opened: first expansion, number, size (% of troops) and timing (% of cap)
+function openingFeatures(o) {
+    const per = new Map();
+    for (const e of G.log) {
+        const t = e[0] / 10;
+        if (t > o.at) break;
+        if (e[1] >= G.humans || !o.list.has(e[1])) continue;
+        const x = per.get(e[1]) || { first: t, k: 0, nk: 0, pct: 0, fill: 0 };
+        x.k++; if (e[2] < 0) x.nk++; x.pct += e[4]; x.fill += e[5];
+        per.set(e[1], x);
+    }
+    return [...o.list.entries()].map(([p, v]) => {
+        const x = per.get(p) || { first: -1, k: 0, nk: 0, pct: 0, fill: 0 };
+        return { p, me: p === G.me, name: G.names[p], first: +x.first.toFixed(1), k: x.k, nk: x.nk, pct: x.k ? Math.round(x.pct / x.k) : 0, fill: x.k ? Math.round(x.fill / x.k) : 0, score: v.score, rank: v.rank, land: v.land };
+    });
+}
+
+function openingNotes(o, feats) {
     const me = G.me, m = o?.list.get(me);
     if (!o || !m || o.n < 3) return [];
     const notes = [], secs = Math.round(o.at);
@@ -483,6 +508,11 @@ function openingNotes(o) {
     if (o.best !== me) {
         const b = o.list.get(o.best);
         notes.push({ level: "info", t: 0, text: `Best opening: ${G.names[o.best]} with ${C.fmt(b.land)} px (${(b.land / Math.max(1, m.land)).toFixed(1)}× yours) and ${b.attacks} expansions; you made ${m.attacks}.` });
+    }
+    const mf = feats.find(f => f.me), tops = feats.filter(f => !f.me && f.k > 0).sort((a, b) => b.score - a.score).slice(0, 3);
+    if (mf && tops.length) {
+        const av = k => tops.reduce((s, f) => s + f[k], 0) / tops.length;
+        notes.push({ level: "info", t: 0, text: `Top ${tops.length} openers here: first expansion at ${av("first").toFixed(1)} s, ${Math.round(av("k"))} expansions, ~${Math.round(av("pct"))}% of troops each, sent at ~${Math.round(av("fill"))}% of cap. You: ${mf.k ? mf.first.toFixed(1) + " s" : "none"}, ${mf.k}, ~${mf.pct}%, ~${mf.fill}%.` });
     }
     if (m.first > 5) notes.push({ level: "warn", t: m.first, text: `Your first expansion was at ${Math.round(m.first)} s. Early land pays back fastest: start expanding in the first few seconds.` });
     if (o.mine.idle >= 5) notes.push({ level: "warn", t: 0, text: `In the opening you sat past peak interest for ${C.fmtTime(o.mine.idle)}. Put those troops into empty land.` });
@@ -515,6 +545,7 @@ function finishGame(reason) {
 
     // coach notes
     if (!G.opening && duration >= 30) G.opening = computeOpening();
+    const feats = G.opening ? openingFeatures(G.opening) : [];
     const c = G.coach, notes = [];
     if (c.idleCap >= 10) {
         const longest = c.idleSpans.reduce((m, s) => (s.end - s.start > m.end - m.start ? s : m), { start: 0, end: 0 });
@@ -525,7 +556,7 @@ function finishGame(reason) {
     c.losses.forEach(l => notes.push({ level: "high", t: l.t, text: `${C.fmtTime(l.t)}: you lost ${Math.round(l.pct * 100)}% of your land (${C.fmt(l.lost)} px) to ${l.by}.` }));
     c.overcommits.forEach(o => notes.push({ level: "mid", t: o.t, text: `${C.fmtTime(o.t)}: an attack left you with ${C.fmt(o.left)} troops while ${o.who} had ${C.fmt(o.theirs)} next to you.` }));
     if (!notes.length) notes.push({ level: "go", text: "No major mistakes found: troops kept working and land held." });
-    notes.unshift(...openingNotes(G.opening));
+    notes.unshift(...openingNotes(G.opening, feats));
     if (c.joint.length) {
         const e = c.joint[0];
         notes.push({ level: "go", t: e.t, text: `You joined forces with teammates ${c.joint.length === 1 ? "once" : c.joint.length + " times"} (first: with ${e.ally} on ${e.target} at ${C.fmtTime(e.t)}). Hitting the same enemy together is usually a strong move.` });
@@ -563,6 +594,23 @@ function finishGame(reason) {
         }
     }
     if (!G.replay) saveHistory(report);
+    if (!G.replay) {
+        const span = Math.max(1, startPlayers - 1);
+        for (const f of feats) { f.placePct = +((Math.max(1, G.place[f.p] || n) - 1) / span).toFixed(3); f.won = f.p === winner || (G.team && winner !== undefined && C.allied(winner, f.p)); }
+        if (feats.length >= 3) gamelog.saveOpenings({ id: G.startedAt, map: report.map, mode: report.mode, at: Math.round(G.opening.at), players: feats.map(({ p, ...f }) => f) });
+        // full log: every attack + land/troops of every player (1 s for the first 2 min, then 5 s)
+        const ids = [...Array(n).keys()].filter(p => G.peakLand[p] > 0);
+        const keep = G.samples.filter((x, i) => x.t <= 120 || i % 5 === 0);
+        const frames = new Int32Array(keep.length * ids.length * 2);
+        keep.forEach((x, i) => ids.forEach((p, j) => { const o = (i * ids.length + j) * 2; frames[o] = x.land[p]; frames[o + 1] = x.bal[p]; }));
+        gamelog.saveGame({
+            id: G.startedAt, date: report.date, map: report.map, mapKey: G.mapKey || "", mode: report.mode, reason, duration,
+            me, humans: G.humans, ids, names: ids.map(p => G.names[p]), bot: ids.map(p => p >= G.humans),
+            place: ids.map(p => G.place[p] || 0), killedBy: ids.map(p => G.killedBy[p]), winner: winner ?? -1,
+            spawn: G.spawnPos || null, times: keep.map(x => Math.round(x.t * 10)), frames,
+            attacks: G.log, opening: feats, report: { place: report.place, players: report.players, won: report.won, peakShare: report.peakShare },
+        });
+    }
     if (!G.replay && G.spawnPos && G.mapKey && duration >= 30)
         saveSpawn(G.mapKey, { x: +G.spawnPos.x.toFixed(4), y: +G.spawnPos.y.toFixed(4), place: report.place, players: startPlayers, share: +report.peakShare.toFixed(4), won: !!won, t: G.startedAt });
     lastReport = report;
