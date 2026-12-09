@@ -38,7 +38,9 @@ export function skillAny(r) {
     const avgPeak = r.peakShareSum / r.games;           // 0..1 of the map
     const avgPlace = r.placeSum / r.games;              // 1 = first
     const placeScore = Math.max(0, 1 - (avgPlace - 1) / 10);
-    return Math.round(100 * Math.min(1, 0.45 * Math.min(1, winRate * 3) + 0.35 * Math.min(1, avgPeak * 4) + 0.2 * placeScore));
+    const res = 100 * Math.min(1, 0.45 * Math.min(1, winRate * 3) + 0.35 * Math.min(1, avgPeak * 4) + 0.2 * placeScore);
+    // how well they open (first 60 s vs the lobby) counts for a quarter once known
+    return Math.round(r.openN ? 0.75 * res + 0.25 * (r.openSum / r.openN) : res);
 }
 
 /** short badge shown on the map / lists */
@@ -66,7 +68,7 @@ export function setTag(name, tag) { const r = rec(name); if (r) { r.tag = tag; s
 export function setNote(name, note) { const r = rec(name); if (r) { r.note = String(note).slice(0, 200); save(); } }
 
 /** record one finished game for a player */
-export function recordGame(name, { place, won, peakShare, attacksOnMe, troopsOnMe, killedMe, iKilled, attacksPerMin }) {
+export function recordGame(name, { place, won, peakShare, attacksOnMe, troopsOnMe, killedMe, iKilled, attacksPerMin, opening }) {
     const r = rec(name);
     if (!r) return;
     r.games++;
@@ -79,6 +81,7 @@ export function recordGame(name, { place, won, peakShare, attacksOnMe, troopsOnM
     r.killedMe += killedMe ? 1 : 0;
     r.iKilled += iKilled ? 1 : 0;
     r.attacksPerMin = r.games === 1 ? attacksPerMin : 0.7 * r.attacksPerMin + 0.3 * attacksPerMin;
+    if (opening != null) { r.openSum = (r.openSum || 0) + opening; r.openN = (r.openN || 0) + 1; }
     r.lastSeen = Date.now();
     save();
 }

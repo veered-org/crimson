@@ -265,6 +265,7 @@ function trendHtml(r) {
         ${row("Place", r.place / Math.max(1, r.players), avg(g => g.place / Math.max(1, g.players)), x => "top " + Math.max(1, Math.round(100 * x)) + "%", true)}
         ${row("Peak share", r.peakShare, avg(g => g.peakShare || 0), x => (100 * x).toFixed(1) + "%")}
         ${row("Idle past peak", r.idleCap || 0, avg(g => g.idleCap || 0), x => C.fmtTime(x), true)}
+        ${(() => { const po = prev.filter(g => g.opening); return r.opening && po.length >= 3 ? row("Opening", r.opening.score, po.reduce((s, g) => s + g.opening.score, 0) / po.length, x => String(Math.round(x))) : ""; })()}
         <div class="stat">Wins<b>${wins} of ${prev.length}</b></div></div>`;
 }
 function showReport(r) {
@@ -276,6 +277,7 @@ function showReport(r) {
         <div class="stat">Peak land<b>${C.fmt(r.peakLand)} px</b></div>
         <div class="stat">Peak share<b>${(r.peakShare * 100).toFixed(1)}%</b></div>
         <div class="stat">Peak troops<b>${C.fmt(r.peakTroops)}</b></div>
+        ${r.opening ? `<div class="stat">Opening<b>#${r.opening.rank} of ${r.opening.of}</b></div>` : ""}
         <div class="stat">Kills<b>${r.kills.length}</b></div>
         <div class="stat">${r.killedBy ? "Killed by" : "Attacks"}<b>${esc(r.killedBy ?? String(r.attacks))}</b></div>
       </div>

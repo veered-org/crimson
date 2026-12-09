@@ -2,7 +2,8 @@
 //   known  = your scouting record (2+ games together)          → "strong 65"
 //   once   = one game together                                 → "strong 60?"
 //   clan   = average of rated players wearing the same [TAG]
-//   live   = this game: land and troops vs the other humans (after the first 15 s)
+//   live   = this game: land and troops vs the other humans (after the first 15 s),
+//            blended with their opening score once the first minute is over
 // Uncertain sources are blended and shown with "?".
 import * as C from "./core.js";
 import scouting from "./scouting.js";
@@ -46,7 +47,9 @@ function liveSkill(p) {
         }
         liveCache = { t: now, m };
     }
-    return liveCache.m.get(p) ?? null;
+    const now2 = liveCache.m.get(p) ?? null, op = G.opening?.n >= 3 ? G.opening.list.get(p)?.score : null;
+    // after the first minute, how they opened counts as much as how they're doing now
+    return op == null ? now2 : now2 == null ? op : Math.round(0.5 * op + 0.5 * now2);
 }
 
 /** { skill 0..100, sure } or null. opts.live = false skips this game's numbers (spawn phase) */

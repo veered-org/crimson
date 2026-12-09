@@ -55,6 +55,7 @@ function newGame() {
         coach: { idleCap: 0, idleSpans: [], unusedLand: 0, losses: [], overcommits: [], joint: [], safeIdle: 0, safeAt: -1, giveTo: "" },
         hits: [], jointUntil: -1,
         spawnSeen: false,
+        firstAttackAt: new Float64Array(n).fill(-1), opening: null,
     };
     G.aliveCount = C.alivePlayers().length;
 }
@@ -83,6 +84,7 @@ function onAttack(attacker, troops, target) {
     G.attacksBy[attacker]++;
     if (target < G.n) { G.lastAttacker[target] = attacker; G.lastAttackAt[target] = t; }
     if (attacker === me) G.myLastAttackAt = t;
+    if (G.firstAttackAt[attacker] < 0) G.firstAttackAt[attacker] = t;
     const neutral = target >= G.n;
     // joining forces: you and a teammate hitting the same enemy within 15 s (usually a good move)
     if (!neutral && C.allied(attacker, me) && !C.allied(target, me) && !G.replay) {
@@ -444,9 +446,48 @@ function sample() {
                     c.overcommits.push({ t, left: bal[me], who: threat.name, theirs: threat.bal });
             }
         }
+        if (!G.opening && t >= OPENING_SEC) G.opening = computeOpening();
         G.recs = buildRecommendations();
     }
     listeners.forEach(fn => fn({ type: "tick" }));
+}
+
+/* ---------- opening (first 60 s) ---------- */
+// everyone's opening, compared with the other humans in this lobby: land reached, troops kept, expansions
+export const OPENING_SEC = 60;
+function computeOpening() {
+    const S = G.samples, last = S[S.length - 1];
+    if (!last) return null;
+    const at = last.t, me = G.me, c = G.coach;
+    const hum = [];
+    for (let p = 0; p < Math.min(G.n, G.humans); p++) if (G.peakLand[p] > 0) hum.push(p);
+    const med = a => { const s = a.slice().sort((x, y) => x - y); return s[s.length >> 1] || 1; };
+    const mLand = Math.max(1, med(hum.map(p => last.land[p]))), mBal = Math.max(1, med(hum.map(p => last.bal[p])));
+    const order = hum.slice().sort((a, b) => last.land[b] - last.land[a]);
+    const list = new Map();
+    order.forEach((p, i) => {
+        const pct = order.length > 1 ? (order.length - 1 - i) / (order.length - 1) : 0.5;
+        const lg = 50 + 22 * Math.log2(Math.max(1, last.land[p]) / mLand) + 6 * Math.log2(Math.max(1, last.bal[p]) / mBal);
+        const score = Math.round(Math.max(3, Math.min(97, 50 * pct + 0.5 * Math.max(0, Math.min(100, lg)))));
+        list.set(p, { land: last.land[p], bal: last.bal[p], rank: i + 1, score, attacks: G.attacksBy[p], first: G.firstAttackAt[p] });
+    });
+    return { at, n: order.length, medLand: mLand, best: order[0], list, mine: { idle: c.idleCap, unused: c.unusedLand } };
+}
+
+function openingNotes(o) {
+    const me = G.me, m = o?.list.get(me);
+    if (!o || !m || o.n < 3) return [];
+    const notes = [], secs = Math.round(o.at);
+    const top = m.rank <= Math.ceil(o.n / 4), low = m.rank > Math.ceil(o.n / 2);
+    notes.push({ level: top ? "go" : low ? "warn" : "info", t: 0, text: `Opening (first ${secs} s): ${C.fmt(m.land)} px, #${m.rank} of ${o.n} players (middle: ${C.fmt(o.medLand)} px). Opening score ${m.score}.` });
+    if (o.best !== me) {
+        const b = o.list.get(o.best);
+        notes.push({ level: "info", t: 0, text: `Best opening: ${G.names[o.best]} with ${C.fmt(b.land)} px (${(b.land / Math.max(1, m.land)).toFixed(1)}× yours) and ${b.attacks} expansions; you made ${m.attacks}.` });
+    }
+    if (m.first > 5) notes.push({ level: "warn", t: m.first, text: `Your first expansion was at ${Math.round(m.first)} s. Early land pays back fastest: start expanding in the first few seconds.` });
+    if (o.mine.idle >= 5) notes.push({ level: "warn", t: 0, text: `In the opening you sat past peak interest for ${C.fmtTime(o.mine.idle)}. Put those troops into empty land.` });
+    if (o.mine.unused >= 5) notes.push({ level: "warn", t: 0, text: `In the opening, empty land next to you waited ${C.fmtTime(o.mine.unused)} while you had spare troops.` });
+    return notes;
 }
 
 /* ---------- end of game ---------- */
@@ -473,6 +514,7 @@ function finishGame(reason) {
     for (let p = 0; p < n; p++) if (G.killedBy[p] === me && p !== me) kills.push(G.names[p]);
 
     // coach notes
+    if (!G.opening && duration >= 30) G.opening = computeOpening();
     const c = G.coach, notes = [];
     if (c.idleCap >= 10) {
         const longest = c.idleSpans.reduce((m, s) => (s.end - s.start > m.end - m.start ? s : m), { start: 0, end: 0 });
@@ -483,6 +525,7 @@ function finishGame(reason) {
     c.losses.forEach(l => notes.push({ level: "high", t: l.t, text: `${C.fmtTime(l.t)}: you lost ${Math.round(l.pct * 100)}% of your land (${C.fmt(l.lost)} px) to ${l.by}.` }));
     c.overcommits.forEach(o => notes.push({ level: "mid", t: o.t, text: `${C.fmtTime(o.t)}: an attack left you with ${C.fmt(o.left)} troops while ${o.who} had ${C.fmt(o.theirs)} next to you.` }));
     if (!notes.length) notes.push({ level: "go", text: "No major mistakes found: troops kept working and land held." });
+    notes.unshift(...openingNotes(G.opening));
     if (c.joint.length) {
         const e = c.joint[0];
         notes.push({ level: "go", t: e.t, text: `You joined forces with teammates ${c.joint.length === 1 ? "once" : c.joint.length + " times"} (first: with ${e.ally} on ${e.target} at ${C.fmtTime(e.t)}). Hitting the same enemy together is usually a strong move.` });
@@ -503,6 +546,7 @@ function finishGame(reason) {
         peakLand: myPeakLand, peakShare: myPeakLand / totalLand, peakTroops: myPeakBal,
         kills, killedBy: G.killedBy[me] >= 0 ? G.names[G.killedBy[me]] : null, diedAt: G.myDeathAt,
         attacks: G.attacksBy[me], idleCap: c.idleCap, coach: notes, series,
+        opening: (o => o ? { score: o.score, rank: o.rank, of: G.opening.n, land: o.land } : null)(G.opening?.list.get(me)),
     };
 
     // scouting records (humans only, not replays/singleplayer)
@@ -514,6 +558,7 @@ function finishGame(reason) {
                 place: G.place[p] || n, won: p === winner, peakShare: G.peakLand[p] / totalLand,
                 attacksOnMe: G.attacksOnMe[p], troopsOnMe: G.troopsOnMe[p], killedMe: G.killedBy[me] === p,
                 iKilled: G.killedBy[p] === me, attacksPerMin: G.attacksBy[p] / mins,
+                opening: G.opening && G.opening.n >= 3 ? G.opening.list.get(p)?.score : undefined,
             });
         }
     }
