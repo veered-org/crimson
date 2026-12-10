@@ -72,7 +72,7 @@ function alert(key, level, text, cooldown = 20) {
     const t = nowSec();
     if ((G.alertCooldown.get(key) ?? -1e9) + cooldown > t) return;
     G.alertCooldown.set(key, t);
-    const a = { t, level, text };
+    const a = { t, level, text, key };
     G.alerts.unshift(a);
     if (G.alerts.length > 50) G.alerts.length = 50;
     listeners.forEach(fn => fn({ type: "alert", alert: a }));
@@ -365,6 +365,7 @@ function sample() {
             G.place[p] = Math.max(2, stillAlive + 1);
             const killer = (t - G.lastAttackAt[p] < 30) ? G.lastAttacker[p] : -1;
             G.killedBy[p] = killer;
+            if (killer === me && p !== me && !G.replay) listeners.forEach(fn => fn({ type: "kill", p }));
             if (p === me) {
                 G.myDeathAt = t;
                 alert("dead", "high", `You were eliminated${killer >= 0 ? " by " + G.names[killer] : ""}`, 999);

@@ -5,6 +5,7 @@ const defaults = {
     hud: true, sounds: true, alertsOnMap: true, smoothMap: true, relief: true, vignette: true, hqMap: true, bestTarget: true, expandKey: "e", expandSmart: true, expandOnPayout: true,
     attackKey: "", arrows: true, alertLevel: "important",
     uiSize: "normal", uiMenu: true, uiLeaderboard: true, uiBar: true, uiMsgs: true, uiEmojiBar: true, flag: "", uiPie: true, uiAttacks: true, teamColors: true,
+    soundVol: 60, bigPanels: true,
 };
 export const prefs = Object.assign({}, defaults, (() => { try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch { return {}; } })());
 // 12-05: B goes back to the game (boat); G now expands or attacks
@@ -16,7 +17,7 @@ if (!prefs.flagV2) { if (prefs.flag === "IL") prefs.flag = ""; prefs.flagV2 = 1;
 export function setPref(k, v) { prefs[k] = v; localStorage.setItem(KEY, JSON.stringify(prefs)); }
 export const prefLabels = {
     borderPressure: "Border pressure", emptyLand: "Empty land", spawnRating: "Spawn rating",
-    badges: "Player notes on map", sounds: "Alert sounds",
+    badges: "Player notes on map", sounds: "Sound effects", bigPanels: "Large leaderboard, attack bar and troops panel",
     smoothMap: "Smooth map", relief: "Terrain relief", vignette: "Vignette", hqMap: "High-quality map", bestTarget: "Highlight best target",
     arrows: "Attack arrows (yours + incoming)", hud: "Top-right panel", uiMenu: "Crimson main menu", uiLeaderboard: "Crimson leaderboard",
     uiBar: "Crimson attack bar", uiMsgs: "Message box", uiEmojiBar: "Emoji bar",
@@ -25,7 +26,7 @@ export const prefLabels = {
 // how the Map & alerts tab groups them (turn an interface piece off to get the game's own back)
 export const prefGroups = [
     ["Map layers", ["bestTarget", "borderPressure", "emptyLand", "spawnRating", "badges", "arrows"]],
-    ["Interface", ["hud", "uiLeaderboard", "uiPie", "uiAttacks", "uiBar", "uiMsgs", "uiEmojiBar", "uiMenu"]],
+    ["Interface", ["bigPanels", "hud", "uiLeaderboard", "uiPie", "uiAttacks", "uiBar", "uiMsgs", "uiEmojiBar", "uiMenu"]],
     ["Alerts", ["sounds"]],
     ["Graphics", ["teamColors", "hqMap", "smoothMap", "relief", "vignette"]],
 ];

@@ -247,6 +247,13 @@ function build() {
             sel.onchange = () => setPref("alertLevel", sel.value);
             l.append(sel);
             pendant.nodes.push(l);
+            const sv = document.createElement("label");
+            sv.append("Sound volume ");
+            const rng = Object.assign(document.createElement("input"), { type: "range", min: 0, max: 100, step: 5, value: prefs.soundVol ?? 60 });
+            rng.oninput = () => setPref("soundVol", +rng.value);
+            rng.onchange = () => window.__crimsonSfx?.("kill");
+            sv.append(rng);
+            pendant.nodes.push(sv);
         }
     }
     const dashBtn = Object.assign(document.createElement("button"), { textContent: "📊 Open dashboard" });

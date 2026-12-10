@@ -142,6 +142,11 @@ setInterval(() => {
         rowsEl.innerHTML = rows.map(row).join("");
         box.querySelector(".pin").innerHTML = pin.map(row).join("");
         const first = rowsEl.firstElementChild;
-        if (first) { const h = Math.ceil(first.offsetHeight * N + 1) + "px"; if (rowsEl.style.maxHeight !== h) rowsEl.style.maxHeight = h; }
+        if (first) {
+            // as many rows as fit above the emoji bar (the panel can be shown at twice the size)
+            const rh = first.getBoundingClientRect().height || 1, room = innerHeight - rowsEl.getBoundingClientRect().top - box.querySelector(".pin").getBoundingClientRect().height - 130;
+            const fit = Math.max(3, Math.min(N, Math.floor(room / rh)));
+            const h = Math.ceil(first.offsetHeight * fit + 1) + "px"; if (rowsEl.style.maxHeight !== h) rowsEl.style.maxHeight = h;
+        }
     } catch (e) { console.error("[crimson lb]", e); }
 }, 250);

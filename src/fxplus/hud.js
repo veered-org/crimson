@@ -87,23 +87,6 @@ const report = document.createElement("div");
 report.id = "fxp-report";
 document.body.appendChild(report);
 
-/* ---------- sound ---------- */
-let audio = null;
-function beep(level) {
-    if (!prefs.sounds) return;
-    try {
-        audio ??= new AudioContext();
-        const o = audio.createOscillator(), g = audio.createGain();
-        o.type = "triangle";
-        o.frequency.value = level === "high" ? 880 : 620;
-        g.gain.setValueAtTime(0.0001, audio.currentTime);
-        g.gain.exponentialRampToValueAtTime(0.12, audio.currentTime + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + (level === "high" ? 0.45 : 0.25));
-        o.connect(g).connect(audio.destination);
-        o.start(); o.stop(audio.currentTime + 0.5);
-    } catch { }
-}
-
 function toast(a) {
     const el = document.createElement("div");
     el.className = "fxp-toast " + a.level;
@@ -111,7 +94,6 @@ function toast(a) {
     toasts.prepend(el);
     while (toasts.children.length > 4) toasts.lastChild.remove();
     setTimeout(() => { el.style.opacity = "0"; setTimeout(() => el.remove(), 600); }, a.level === "high" ? 6000 : 4000);
-    if (a.level !== "low") beep(a.level);
 }
 
 /* ---------- dashboard on the left monitor ---------- */

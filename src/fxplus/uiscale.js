@@ -6,7 +6,9 @@ export function uiZoom() {
     const auto = Math.max(1.3, Math.min(2.4, Math.min(innerWidth / 1000, innerHeight / 560)));
     return +(auto * ({ small: 0.85, normal: 1, large: 1.2, xlarge: 1.4 }[prefs.uiSize] || 1)).toFixed(3);
 }
-function apply() { document.documentElement.style.setProperty("--pc-zoom", String(uiZoom())); }
+// leaderboard, attack bar and the troops panel: twice the size of the other panels
+document.head.appendChild(Object.assign(document.createElement("style"), { textContent: "html.pc-big #pc-lb,html.pc-big #pc-abar,html.pc-big #fxp-hud{zoom:calc(var(--pc-zoom,1) * 2)}" }));
+function apply() { document.documentElement.style.setProperty("--pc-zoom", String(uiZoom())); document.documentElement.classList.toggle("pc-big", prefs.bigPanels !== false); }
 addEventListener("resize", apply);
 setInterval(apply, 1000);
 apply();

@@ -51,7 +51,7 @@ function pingAt(cx, cy) {
     const to = neighborsOf(p).slice(0, 16);
     if (!to.length) return false;
     const ok = window.__fxSendTarget(to, p);
-    if (ok) { pings.push({ p, at: performance.now() }); if (pings.length > 8) pings.shift(); }
+    if (ok) { pings.push({ p, at: performance.now() }); if (pings.length > 8) pings.shift(); window.__crimsonSfx?.("ping"); }
     return true;
 }
 document.addEventListener("keydown", e => {
