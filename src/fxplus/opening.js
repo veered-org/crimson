@@ -1,6 +1,6 @@
 // Opening coach (first minute after spawn), from what the biggest openers did in your uploaded games:
-//  12-10 (after 4 games): the #1 opener's pattern — first send at 5 s, 30% sends into empty land until 36 s,
-//  a 60% finishing push at 37 s to take the rest of the nearby empty land, then 28% (40–50 s) and 22% (50–60 s) at players.
+//  12-10 (9 games, top 10% of 30 openers): first send at 5 s (~27%), ~10 sends of ~30% into empty land before 36 s,
+//  a ~60% finishing push at 37 s, 17% to 45 s, then 11% and 10% sends, turning on players at ~47 s.
 // It sets the attack % at each step (a change you make yourself stays until the next step)
 // and flashes the Expand box in the top-right panel when a send is due. Click the box (or press E) to send.
 import * as C from "./core.js";
@@ -8,8 +8,8 @@ import tracker from "./tracker.js";
 import { prefs } from "./prefs.js";
 import { expandOrAttack } from "./hotkeys.js";
 
-const PLAN = [[0, 10, 30], [10, 36, 30], [36, 40, 60], [40, 50, 28], [50, 60, 22]];   // [from s, to s, attack %]
-const CUES = [5, 15, 21, 23, 25, 27, 29, 32, 34, 37, 41, 42, 43, 44, 45, 46, 47, 48, 49];   // send times; 50–60 s: keep sending
+const PLAN = [[0, 10, 27], [10, 36, 32], [36, 38.5, 60], [38.5, 45, 17], [45, 50, 11], [50, 60, 10]];   // [from s, to s, attack %]
+const CUES = [5, 12, 17, 21, 23.5, 26, 28.5, 31, 33, 35, 37, 39.5, 41, 43, 45, 46.5, 48, 49.5];   // send times; 50–60 s: keep sending
 const PUSH = 37;   // the finishing push
 
 document.head.appendChild(Object.assign(document.createElement("style"), { textContent: `
@@ -41,7 +41,7 @@ setInterval(() => {
         const nowSent = G.attacksBy?.[me] || 0;
         if (nowSent > sent) { sent = nowSent; while (cue < CUES.length && CUES[cue] <= t + 1) cue++; }
         // no empty land left next to you after the land grab: nothing to cue (the target box shows who to attack)
-        const due = (t >= 50 || (cue < CUES.length && CUES[cue] <= t)) && (G.expand || (t >= 40 && G.bestTarget != null));
+        const due = (t >= 50 || (cue < CUES.length && CUES[cue] <= t)) && (G.expand || (t >= 45 && G.bestTarget != null));
         if (!el) return;
         if (due) {
             const key = (prefs.expandKey || "").toUpperCase(), pct = i >= 0 ? PLAN[i][2] : 8;
