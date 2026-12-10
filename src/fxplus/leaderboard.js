@@ -123,9 +123,9 @@ setInterval(() => {
         if (filter === "humans") ids = ids.filter(p => !C.isBot(p) || p === me);
         ids.sort((a, b) => land[b] - land[a]);
         // everyone (up to 150) in a list that shows 10 and scrolls; you stay pinned under it when you're below the 10th
-        const N = 10, list = ids.slice(0, 150), myRank = ids.indexOf(me);
+        const N = 10, list = ids.slice(0, N), myRank = ids.indexOf(me);   // top 10 only
         const rows = list.map((p, i) => [p, i + 1]);
-        const pin = myRank >= N ? [[me, myRank + 1, true]] : [];
+        const pin = [];
         const max = Math.max(1, land[ids[0]] || 1);
         const key = rows.concat(pin).map(([p, r]) => p + ":" + r + ":" + land[p] + ":" + Math.round(bal[p] / 50)).join("|") + filter;
         if (key === last) return;
