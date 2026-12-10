@@ -249,6 +249,7 @@ function buildRecommendations() {
     G.bestTargetPct = null;
     const nb = G.neighbors;
     const hostile = nb.filter(n => !n.ally);
+    const targets = hostile.filter(n => !C.pact(n.p));   // never suggest attacking a pact partner
     const biggestThreat = hostile.reduce((m, n) => Math.max(m, n.bal), 0);
     const reserve = Math.min(bal * 0.6, biggestThreat * 0.5);
     const spare = Math.max(0, bal - reserve);
@@ -294,9 +295,9 @@ function buildRecommendations() {
     }
 
     // attack target
-    if (!nextToMe && hostile.length) {
+    if (!nextToMe && targets.length) {
         const myDen = land ? bal / land : 0;
-        const ranked = hostile.map(n => ({ ...n, score: n.border / (1 + n.den) * (n.bal < bal ? 2 : 0.5) })).sort((a, b) => b.score - a.score);
+        const ranked = targets.map(n => ({ ...n, score: n.border / (1 + n.den) * (n.bal < bal ? 2 : 0.5) })).sort((a, b) => b.score - a.score);
         const best = ranked[0];
         if (best && best.bal < spare * 1.2) {
             G.bestTarget = best.p;
@@ -309,8 +310,8 @@ function buildRecommendations() {
     }
 
     // always mark a best target among hostile neighbours (weak, long shared border)
-    if (G.bestTarget == null && hostile.length) {
-        const ranked = hostile.filter(n => n.border >= 3).map(n => ({ n, sc: n.border / (1 + n.den) * (n.bal < bal ? 2 : 0.5) })).sort((a, b) => b.sc - a.sc);
+    if (G.bestTarget == null && targets.length) {
+        const ranked = targets.filter(n => n.border >= 3).map(n => ({ n, sc: n.border / (1 + n.den) * (n.bal < bal ? 2 : 0.5) })).sort((a, b) => b.sc - a.sc);
         if (ranked[0]) G.bestTarget = ranked[0].n.p;
     }
 
@@ -341,7 +342,7 @@ function buildRecommendations() {
             alert("thin", "high", msg, 45);
         }
         // strong neighbours: leave them alone, hit the weaker ones
-        for (const n of hostile) {
+        for (const n of targets) {
             if (n.border < 3 || n.bal < bal * 1.5) continue;
             alert("strong:" + n.p, "high", `Strong neighbor: ${n.name} has ${(n.bal / Math.max(bal, 1)).toFixed(1)}× your troops. Don't attack them; hit weaker neighbors.`, 120);
         }

@@ -196,6 +196,11 @@ export default (/** @type {ModUtils} */ modUtils) => {
                 + `act:function(){if(!(${ok}))return!1;if(${ax}.${ib}){if(${ax}.${ic}(${g}.${me})){${bB}.${iD}.${ie}(1);return!0}return!1}if(${ax}.${ig}(${g}.${me})){${bB}.${iD}.${ia}();return!0}return!1}};`);
         });
 
+        // Non-aggression pact with you: window.__fxPact(player) → true while the pact holds
+        tryHook("pact", () => modUtils.replaceOne(
+            /this\.(\w+)=function\((\w+)\)\{return 255===(\w+)\[\2\+2\*(\w+)\.(\w+)\]\}/g,
+            "this.$1=window.__fxPact=function($2){return 255===$3[$2+2*$4.$5]}"));
+
         // Would a peace vote end in a stalemate (true) or make the largest player / team the winner (false)?
         tryHook("stalemate", () => modUtils.replaceOne(
             /this\.(\w+)=function\(\)\{var (\w+);return!\((\w+)\.(\w+)<3\|\|/g,

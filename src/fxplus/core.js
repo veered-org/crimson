@@ -30,6 +30,8 @@ export const isBot = p => p >= humans();
 export const teamOf = p => isTeamGame() ? getVar("playerTeamColors")?.[p] : p;
 export const allied = (a, b) => a === b || (isTeamGame() && teamOf(a) === teamOf(b));
 export const alive = p => (lands()?.[p] ?? 0) > 0;
+/** you have a non-aggression pact with p */
+export const pact = p => { try { return !!window.__fxPact?.(p); } catch { return false; } };
 
 export function alivePlayers() {
     const n = maxPlayers(), t = lands(), out = [];
