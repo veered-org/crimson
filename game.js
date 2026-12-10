@@ -1,5 +1,5 @@
 window.__fxHooks = ["view", "pixels", "income", "attacks", "borders", "gfx", "noStoreLinks", "noWatermark", "hqBackground", "expand", "leaderboard", "hideLeaderboard", "teamColors", "pie", "attackBoxesY", "attackData", "attackBoxes", "emojis",
-	"targetSignal", "emojiPicker", "hideBalance", "hideStats", "messages", "peace", "peaceVotes", "hideBar"
+	"targetSignal", "emojiPicker", "hideBalance", "hideStats", "messages", "peace", "stalemate", "peaceVotes", "hideBar"
 ];
 window.__fxPeace = {
 	state: function() {
@@ -14232,7 +14232,7 @@ function dk() {
 }
 
 function cj() {
-	this.aDC = function() {
+	this.aDC = window.__fxStalemate = function() {
 		var alm;
 		return !(am.lf < 3 || ah.hZ[mk[0]] >= aE.kt >> 1) && (aE.il ? 9 !== aE.lR && (alm = af.aQV(), !(2 * af.aQW(bk.li()) >= alm)) : function() {
 			if (8 === aE.lR) return !1;
