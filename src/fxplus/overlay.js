@@ -760,7 +760,7 @@ export default { refresh };
 // hover tag: troops of the player under the mouse, and how strong they are next to you (0.1× … 2×)
 const strTag = document.createElement("div");
 strTag.id = "pc-strength";
-strTag.style.cssText = "position:fixed;pointer-events:none;z-index:40;display:none;padding:4px 9px;border-radius:8px;white-space:nowrap;"
+strTag.style.cssText = "position:fixed;pointer-events:none;z-index:40;display:none;padding:2px 7px;border-radius:6px;white-space:nowrap;"
     + "background:rgba(18,6,11,.9);border:1px solid rgba(179,18,46,.55);color:#eef;font-family:Lexend,'Trebuchet MS',sans-serif;line-height:1.25;box-shadow:0 4px 14px rgba(0,0,0,.45)";
 document.body.appendChild(strTag);
 let tagQueued = false, tagEv = null;
@@ -774,15 +774,15 @@ function strengthTag() {
         const bal = C.balances(), land = C.lands(), t = bal[p] || 0, mine = C.alive(me) ? bal[me] || 0 : 0;
         const name = C.nameOf(p).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
         let rel = "";
-        if (mine > 0) {
+        if (!(mine > 0)) { strTag.style.display = "none"; return; }
+        {
             const r = t / mine, s = r >= 10 ? Math.round(r) : r >= 0.995 ? r.toFixed(1) : r >= 0.1 ? r.toFixed(1) : r.toFixed(2);
             const col = C.allied(p, me) ? "#8fc8ff" : r < 0.5 ? "#7be08a" : r <= 1.5 ? "#f2d15c" : "#ff6b6b";
-            rel = ` · <b style="color:${col}">${s}× ${r < 1 ? "weaker" : r > 1 ? "stronger" : "even"}</b>`;
+            rel = `<b style="color:${col}">${s}× ${r < 1 ? "weaker" : r > 1 ? "stronger" : "even"}</b>`;
         }
         const z = window.__crimsonZoom?.() || 1;
-        strTag.innerHTML = `<div style="opacity:.8">${name}</div><div><b>${C.fmt(t)}</b> troops${rel}</div>`
-            + `<div style="opacity:.65;font-size:.85em">${C.fmt(land[p] || 0)} land · ${land[p] ? (t / land[p]).toFixed(1) : 0} per px</div>`;
-        strTag.style.fontSize = (12 * z).toFixed(1) + "px";
+        strTag.innerHTML = rel;
+        strTag.style.fontSize = (11 * z).toFixed(1) + "px";
         strTag.style.display = "block";
         const w = strTag.offsetWidth, h = strTag.offsetHeight;
         let x = e.clientX + 18, y = e.clientY + 18;
