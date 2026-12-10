@@ -26,7 +26,7 @@ export async function saveGame(log) {
 }
 
 /* ---------- auto export: each saved game goes to your private store (key-protected) ---------- */
-const UPLOAD = "https://crimson-api.patentlawnj.workers.dev/api/crimson/game";
+const UPLOAD = "https://crimson.veered.org/api/crimson/game";
 const KEY_LS = "crimson_upload_key";
 export const uploadKey = () => { try { return localStorage.getItem(KEY_LS) || ""; } catch { return ""; } };
 export const setUploadKey = k => { localStorage.setItem(KEY_LS, String(k || "").trim()); if (k) uploadPending(); };
