@@ -1,5 +1,5 @@
 window.__fxHooks = ["view", "pixels", "income", "attacks", "borders", "gfx", "noStoreLinks", "noWatermark", "hqBackground", "expand", "leaderboard", "hideLeaderboard", "teamColors", "pie", "attackBoxesY", "attackData", "attackBoxes", "emojis",
-	"targetSignal", "emojiPicker", "hideBalance", "hideStats", "messages", "peace", "stalemate", "peaceVotes", "hideBar"
+	"targetSignal", "emojiPicker", "hideBalance", "hideStats", "messages", "peace", "pact", "stalemate", "peaceVotes", "hideBar"
 ];
 window.__fxPeace = {
 	state: function() {
@@ -8278,7 +8278,7 @@ function ck() {
 		var aC = player + 2 * aE.fi,
 			em = aI2[aC];
 		return 0 < em && (aO.a4F(50, player), aI2[aC] = 0, 255 === em)
-	}, this.aA0 = function(player) {
+	}, this.aA0 = window.__fxPact = function(player) {
 		return 255 === aI2[player + 2 * aE.fi]
 	}
 }
