@@ -86,6 +86,11 @@ function onAttack(attacker, troops, target) {
     G.attacksBy[attacker]++;
     if (target < G.n) { G.lastAttacker[target] = attacker; G.lastAttackAt[target] = t; }
     if (attacker === me) G.myLastAttackAt = t;
+    // you just attacked a much stronger player
+    if (attacker === me && target < G.n && !C.allied(target, me) && !G.replay && t >= 40) {
+        const b = C.balances(), r = (b?.[target] || 0) / Math.max(1, (b?.[me] || 0) + troops);
+        if (r >= 1.3) alert("hitstrong:" + target, "high", `You're attacking ${G.names[target]}, who is ${r.toFixed(1)}× stronger. Pick a weaker target.`, 30);
+    }
     if (G.firstAttackAt[attacker] < 0) G.firstAttackAt[attacker] = t;
     if (G.log.length < 60000) {
         const ls = G.samples[G.samples.length - 1];
@@ -252,7 +257,9 @@ function buildRecommendations() {
     G.timer = { fill, soft, hard, rate, secondsToCap: t2cap, capped: bal >= soft };
 
     // expansion into empty land
-    const el = G.emptyLand, nextToMe = el?.nextToMe ?? 0;
+    const el = G.emptyLand, nextToMe0 = el?.nextToMe ?? 0;
+    // a few stray pixels of empty land (behind water, inside your border) don't count as room to expand
+    const nextToMe = nextToMe0 >= Math.max(40, 0.01 * (land || 0)) ? nextToMe0 : 0;
     G.expand = null;
     if (nextToMe > 0) {
         const cost = nextToMe * C.NEUTRAL_COST;
@@ -310,6 +317,35 @@ function buildRecommendations() {
     // defense reminder
     const danger = hostile.filter(n => n.bal > bal * 1.2 && n.border > 0).sort((a, b) => b.bal - a.bal)[0];
     if (danger) recs.push({ level: "warn", text: `Keep about ${C.fmt(reserve)} back: ${danger.name} has ${(danger.bal / Math.max(bal, 1)).toFixed(1)}× your troops on your border` });
+
+    // 12-10 (your games): big + thin right after the opening is what got you eliminated, not the opening itself.
+    // Thin = your troops per px well under your neighbours' (or everyone's) while you are one of the biggest.
+    G.thin = false;
+    const t = nowSec();
+    // end of the opening: slow down for ~20 s so troops catch up with all that new land
+    G.slowDown = t >= 60 && t < 80 && !G.replay;
+    if (t >= 60 && t < 65 && !G.replay) alert("slow60", "high", "1 minute: slow down. Let troops build for about 20 s before you expand more.", 999);
+    if (t >= 50 && land > 0 && !G.replay) {
+        const lands = C.lands(), bals = C.balances();
+        const others = [];
+        for (let p = 0; p < G.humans; p++) if (p !== me && lands[p] > 0) others.push(p);
+        const bigger = others.filter(p => lands[p] > land).length;
+        const near = hostile.filter(n => n.border >= 3 && n.den > 0).map(n => n.den);
+        const dens = near.length >= 2 ? near : others.map(p => bals[p] / lands[p]);
+        const med = dens.length ? dens.slice().sort((a, b) => a - b)[dens.length >> 1] : 0;
+        const myDen = bal / land;
+        if (bigger < 5 && med > 0 && myDen < med * 0.6) {
+            G.thin = true;
+            const msg = `You're thin: ${myDen.toFixed(1)} troops/px vs ${med.toFixed(1)} ${near.length >= 2 ? "next to you" : "for others"}. Stop expanding and let troops build.`;
+            recs.unshift({ level: "warn", text: msg });
+            alert("thin", "high", msg, 45);
+        }
+        // strong neighbours: leave them alone, hit the weaker ones
+        for (const n of hostile) {
+            if (n.border < 3 || n.bal < bal * 1.5) continue;
+            alert("strong:" + n.p, "high", `Strong neighbor: ${n.name} has ${(n.bal / Math.max(bal, 1)).toFixed(1)}× your troops. Don't attack them; hit weaker neighbors.`, 120);
+        }
+    }
 
     // zombie mode: wall up while zombies are stronger, break out through a thin one, help humans under attack
     if (C.isZombie()) {

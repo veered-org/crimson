@@ -40,12 +40,13 @@ setInterval(() => {
         // a send of yours uses up the cues that are due
         const nowSent = G.attacksBy?.[me] || 0;
         if (nowSent > sent) { sent = nowSent; while (cue < CUES.length && CUES[cue] <= t + 1) cue++; }
-        const due = t >= 50 || (cue < CUES.length && CUES[cue] <= t);
+        // no empty land left next to you after the land grab: nothing to cue (the target box shows who to attack)
+        const due = (t >= 50 || (cue < CUES.length && CUES[cue] <= t)) && (G.expand || (t >= 40 && G.bestTarget != null));
         if (!el) return;
         if (due) {
             const key = (prefs.expandKey || "").toUpperCase(), pct = i >= 0 ? PLAN[i][2] : 8;
             const push = cue < CUES.length && CUES[cue] === PUSH && t < 40;
-            const txt = `${key ? key + ": " : ""}${push ? "finishing push" : G.expand ? "expand" : "send"} now · ${pct}%`;
+            const txt = `${key ? key + ": " : ""}${push ? "finishing push" : G.expand ? "expand" : "attack"} now · ${pct}%`;
             if (!el.dataset.cue) { el.dataset.cue = txt; if (t < 40) window.__crimsonSfx?.("ping"); }
             el.dataset.cue = txt;
         } else delete el.dataset.cue;

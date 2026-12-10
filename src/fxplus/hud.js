@@ -223,6 +223,8 @@ function updateHud() {
     if (bt != null) tb.textContent = `🎯 ${C.nameOf(bt)}${prefs.attackKey ? " · " + prefs.attackKey.toUpperCase() : ""}`;
     if (el.dataset.flash) { /* keep the hotkey feedback visible */ }
     else if (el.dataset.cue) { el.className = "xp go"; el.textContent = el.dataset.cue; }   // opening coach
+    else if (G.slowDown) { el.className = "xp wait"; el.textContent = "Slow down: let troops build"; }
+    else if (G.thin) { el.className = "xp warn"; el.textContent = "Too thin: let troops build"; }
     else if (!ex) { const ok = bt != null && C.alive(bt); el.className = "xp " + (ok ? "go" : "info"); el.textContent = ok && key ? `${key} to attack target` : "No empty land"; }
     else if (ex.now) { el.className = "xp go"; el.textContent = key ? `${key} to expand now` : "Expand now"; }
     else { el.className = "xp wait"; el.textContent = `Expand in ${isFinite(ex.wait) ? C.fmtTime(Math.min(ex.wait, 0.5 * ex.wait + 5)) : "a bit"}`; }
