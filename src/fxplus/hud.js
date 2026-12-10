@@ -37,7 +37,8 @@ const css = `
 .fxp-toast{font:600 13.5px Lexend,"Trebuchet MS",sans-serif;color:#fff;padding:7px 16px;border-radius:999px;background:linear-gradient(180deg,rgba(40,12,20,.94),rgba(18,6,11,.95));border:1px solid #ffd35c;
  box-shadow:0 2px 10px rgba(0,0,0,.5);transition:opacity .5s}
 .fxp-toast.high{border-color:#ff4b3e;background:linear-gradient(180deg,rgba(120,12,24,.95),rgba(60,6,12,.95))}.fxp-toast.low{border-color:rgba(224,71,95,.5)}
-#fxp-report{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:30;width:min(560px,92vw);max-height:80vh;overflow:auto;
+#fxp-report .cols{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}#fxp-report .cols>div>h3:first-child{margin-top:0}#fxp-report ul{margin:0;padding-left:18px}@media(max-width:760px){#fxp-report .cols{grid-template-columns:1fr}}
+#fxp-report{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:30;width:min(1040px,calc(96vw / var(--pc-zoom,1)));max-height:calc(92vh / var(--pc-zoom,1));overflow:auto;box-sizing:border-box;
  background:linear-gradient(180deg,rgba(40,12,20,.97),rgba(18,6,11,.98));color:#f3e6e8;border:1px solid rgba(224,71,95,.5);border-radius:18px;padding:18px 22px;font:13px Lexend,"Trebuchet MS",sans-serif;display:none;box-shadow:0 24px 70px rgba(0,0,0,.6)}
 #fxp-report h2{margin:0 0 10px;font-size:20px;font-weight:700;color:#fff}#fxp-report .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}
 #fxp-report .stat{background:rgba(255,255,255,.05);border:1px solid rgba(224,71,95,.2);border-radius:10px;padding:8px 10px;color:#c9b3b8;font-size:11.5px}#fxp-report .stat b{color:#fff}#fxp-report .stat b{display:block;font-size:16px}
@@ -288,9 +289,11 @@ export function showWhatWins() {
 }
 function showReport(r) {
     if (r.replay || r.duration < 20) return;
+    ensureAttached();
     report.innerHTML = `
       <h2>${r.won ? "🏆 You won" : (r.reason === "left" ? "You left: place " : "Game over: place ") + r.place + " of " + r.players}</h2>
-      <div class="stats">
+      <div class="cols"><div>
+      <div class="stats" style="margin-top:0">
         <div class="stat">Time<b>${C.fmtTime(r.duration)}</b></div>
         <div class="stat">Peak land<b>${C.fmt(r.peakLand)} px</b></div>
         <div class="stat">Peak share<b>${(r.peakShare * 100).toFixed(1)}%</b></div>
@@ -300,13 +303,15 @@ function showReport(r) {
         <div class="stat">${r.killedBy ? "Killed by" : "Attacks"}<b>${esc(r.killedBy ?? String(r.attacks))}</b></div>
       </div>
       ${trendHtml(r)}
+      <details><summary style="cursor:pointer;margin-top:8px">What wins</summary>${whatWinsHtml()}</details>
+      </div><div>
       <h3>Coach</h3>
       <ul>${r.coach.map(n => `<li class="${n.level}">${esc(n.text)}</li>`).join("")}</ul>
-      <details><summary style="cursor:pointer;margin-top:8px">What wins</summary>${whatWinsHtml()}</details>
+      </div></div>
       <div style="margin-top:10px"><button id="fxp-rep-dash">Full report on dashboard</button><button id="fxp-rep-close">Close</button></div>`;
     report.style.display = "block";
     $("fxp-rep-close").onclick = () => report.style.display = "none";
     $("fxp-rep-dash").onclick = () => { report.style.display = "none"; openDashboard(); };
 }
 
-export default { openDashboard, showWhatWins };
+export default { openDashboard, showWhatWins, showReport };
