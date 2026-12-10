@@ -20,8 +20,49 @@ export async function saveGame(log) {
         st.put(log);
         const keys = await new Promise(r => { const q = st.getAllKeys(); q.onsuccess = () => r(q.result); });
         keys.sort((a, b) => a - b).slice(0, Math.max(0, keys.length - KEEP)).forEach(k => st.delete(k));
+        await new Promise(r => { tx.oncomplete = tx.onerror = tx.onabort = r; });
     } catch (e) { console.error("[crimson] game log", e); }
+    uploadPending();
 }
+
+/* ---------- auto export: each saved game goes to your private store (key-protected) ---------- */
+const UPLOAD = "https://crimson-api.patentlawnj.workers.dev/api/crimson/game";
+const KEY_LS = "crimson_upload_key";
+export const uploadKey = () => { try { return localStorage.getItem(KEY_LS) || ""; } catch { return ""; } };
+export const setUploadKey = k => { localStorage.setItem(KEY_LS, String(k || "").trim()); if (k) uploadPending(); };
+// one-time setup link: ...#crimsonkey=KEY
+try {
+    const m = /[#&]crimsonkey=([0-9a-f]{16,64})/i.exec(location.hash);
+    if (m) { localStorage.setItem(KEY_LS, m[1]); history.replaceState(null, "", location.pathname + location.search); }
+} catch { }
+
+async function gzip(obj) {
+    const st = new Blob([JSON.stringify(obj)]).stream().pipeThrough(new CompressionStream("gzip"));
+    return new Response(st).arrayBuffer();
+}
+let uploading = false;
+export const uploadStats = { sent: 0, failed: 0, last: 0 };
+export async function uploadPending() {
+    const key = uploadKey();
+    if (!key || uploading) return;
+    uploading = true;
+    try {
+        const d = await db();
+        const games = (await allGames()).filter(g => !g.up).sort((a, b) => a.id - b.id);
+        for (const g of games) {
+            const body = await gzip({ v: 1, ...g, frames: g.frames ? Array.from(g.frames) : null });
+            const r = await fetch(UPLOAD + "?id=" + g.id, { method: "POST", headers: { "X-Crimson-Key": key, "Content-Type": "application/octet-stream" }, body });
+            if (r.status === 403) { uploadStats.failed++; break; }
+            if (!r.ok && r.status !== 413) { uploadStats.failed++; continue; }
+            g.up = r.ok ? Date.now() : -1;   // -1: too big to store, don't retry
+            await new Promise(res => { const tx = d.transaction(STORE, "readwrite"); tx.objectStore(STORE).put(g); tx.oncomplete = tx.onerror = res; });
+            uploadStats.sent++; uploadStats.last = Date.now();
+        }
+    } catch (e) { uploadStats.failed++; console.warn("[crimson] upload", e); }
+    finally { uploading = false; }
+}
+// catch up on games saved while offline / before the key was set
+setTimeout(uploadPending, 15000);
 
 export async function allGames() {
     const d = await db();
@@ -76,4 +117,4 @@ export function whatWins(list = openings()) {
     };
 }
 
-export default { saveGame, allGames, openings, saveOpenings, exportAll, whatWins };
+export default { saveGame, allGames, openings, saveOpenings, exportAll, whatWins, uploadKey, setUploadKey, uploadPending, uploadStats };

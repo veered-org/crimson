@@ -256,6 +256,14 @@ function build() {
     const expBtn = Object.assign(document.createElement("button"), { textContent: "⬇ Export games" });
     expBtn.onclick = async () => { expBtn.disabled = true; try { const n = await window.__fx?.plus?.gamelog?.exportAll?.(); expBtn.textContent = `⬇ Exported ${n ?? 0} games`; } finally { expBtn.disabled = false; } };
     const wrap = document.createElement("div"); wrap.style.cssText = "display:flex;gap:6px;flex-wrap:wrap"; wrap.append(dashBtn, winsBtn, expBtn);
+    const gl = window.__fx?.plus?.gamelog;
+    const keyIn = Object.assign(document.createElement("input"), { type: "password", placeholder: "Auto-export key", value: gl?.uploadKey?.() || "", autocomplete: "off" });
+    keyIn.style.cssText = "width:190px";
+    const keySt = document.createElement("small");
+    const showSt = () => { const st = gl?.uploadStats || {}; keySt.textContent = keyIn.value ? ` ✓ auto export on${st.sent ? " · " + st.sent + " sent" : ""}` : " off"; };
+    keyIn.onchange = () => { gl?.setUploadKey?.(keyIn.value); showSt(); };
+    showSt();
+    wrap.append(keyIn, keySt);
     pendant.nodes.push(wrap);
     groups.unshift(pendant);
     const gmGroup = { name: "Game menu", cls: "pc-gmpane", nodes: GAME_MENU.flatMap(([title, items]) => [
