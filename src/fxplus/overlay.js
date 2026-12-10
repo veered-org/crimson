@@ -793,4 +793,4 @@ function strengthTag() {
 }
 document.addEventListener("pointermove", e => { tagEv = e; if (!tagQueued) { tagQueued = true; requestAnimationFrame(strengthTag); } }, true);
 document.addEventListener("pointerleave", () => { strTag.style.display = "none"; });
-setInterval(() => { if (strTag.style.display !== "none" && tagEv) strengthTag(); }, 500);   // troop counts change while the mouse rests
+setInterval(() => { if (!strTag.isConnected) document.body.appendChild(strTag); if (strTag.style.display !== "none" && tagEv) strengthTag(); }, 500);   // troop counts change while the mouse rests
