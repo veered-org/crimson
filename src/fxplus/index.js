@@ -11,6 +11,7 @@ import "./msgbox.js";
 import "./leaderboard.js";
 import "./attackbar.js";
 import "./sounds.js";
+import "./opening.js";
 import "./gamedraw.js";
 import "./teamcolors.js";
 import "./keyhelp.js";
