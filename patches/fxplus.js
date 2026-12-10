@@ -196,6 +196,11 @@ export default (/** @type {ModUtils} */ modUtils) => {
                 + `act:function(){if(!(${ok}))return!1;if(${ax}.${ib}){if(${ax}.${ic}(${g}.${me})){${bB}.${iD}.${ie}(1);return!0}return!1}if(${ax}.${ig}(${g}.${me})){${bB}.${iD}.${ia}();return!0}return!1}};`);
         });
 
+        // Would a peace vote end in a stalemate (true) or make the largest player / team the winner (false)?
+        tryHook("stalemate", () => modUtils.replaceOne(
+            /this\.(\w+)=function\(\)\{var (\w+);return!\((\w+)\.(\w+)<3\|\|/g,
+            "this.$1=window.__fxStalemate=function(){var $2;return!($3.$4<3||"));
+
         // Peace vote progress: [yes, yes needed, no, no needed, vote open]
         tryHook("peaceVotes", () => {
             const yes = modUtils.matchOne(/(\w+)\[0\]=\1\[1\]=0,/g)[1];

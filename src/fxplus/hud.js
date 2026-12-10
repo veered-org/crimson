@@ -211,7 +211,8 @@ function updateHud() {
     pb.classList.toggle("voted", open && peace !== 2);
     if (peace || open) {
         const pct = open ? Math.min(100, Math.round(100 * vote[0] / Math.max(1, vote[1]))) : 0;
-        const txt = !open ? "🕊️ Peace" : `🕊️ ${peace === 2 ? "Vote peace · " : "Peace "}${pct}%`;
+        const st = !!window.__fxStalemate?.(), word = st ? "Stalemate" : "Peace";   // the game ends a peace vote in a stalemate until someone holds half the land
+        const txt = !open ? (st ? "🤝 Call Stalemate" : "🕊️ Peace") : `${st ? "🤝" : "🕊️"} ${peace === 2 ? "Vote " + word.toLowerCase() + " · " : word + " "}${pct}%`;
         const sp = pb.firstElementChild;
         if (sp.textContent !== txt) sp.textContent = txt;
         pb.title = open ? `${vote[0].toLocaleString()} of ${vote[1].toLocaleString()} needed` : "";
