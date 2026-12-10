@@ -89,7 +89,7 @@ function onAttack(attacker, troops, target) {
     // you just attacked a much stronger player
     if (attacker === me && target < G.n && !C.allied(target, me) && !G.replay && t >= 40) {
         const b = C.balances(), r = (b?.[target] || 0) / Math.max(1, (b?.[me] || 0) + troops);
-        if (r >= 1.3) alert("hitstrong:" + target, "high", `You're attacking ${G.names[target]}, who is ${r.toFixed(1)}× stronger. Pick a weaker target.`, 30);
+        if (r >= 1.3) alert("hitstrong:" + target, "high", `Warning: ${G.names[target]} is ${r.toFixed(1)}× stronger`, 30);
     }
     if (G.firstAttackAt[attacker] < 0) G.firstAttackAt[attacker] = t;
     if (G.log.length < 60000) {
