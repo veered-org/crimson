@@ -50,6 +50,9 @@ window.__fxExpand = function(p) {
 	}
 	return !1
 };
+window.__fxCanExpand = function(p) {
+	return !!bw.iJ(p)
+};
 window.__fxAttack = function(t) {
 	bB.iD.iK(aS.iH(), t);
 	return !0
