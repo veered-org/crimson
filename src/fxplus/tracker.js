@@ -606,7 +606,8 @@ function openingNotes(o, feats) {
         const av = k => tops.reduce((s, f) => s + f[k], 0) / tops.length;
         notes.push({ level: "info", t: 0, text: `Top ${tops.length} openers here: first expansion at ${av("first").toFixed(1)} s, ${Math.round(av("k"))} expansions, ~${Math.round(av("pct"))}% of troops each, sent at ~${Math.round(av("fill"))}% of cap. You: ${mf.k ? mf.first.toFixed(1) + " s" : "none"}, ${mf.k}, ~${mf.pct}%, ~${mf.fill}%.` });
     }
-    if (m.first > 5) notes.push({ level: "warn", t: m.first, text: `Could improve by starting sooner: the first expansion was at ${Math.round(m.first)} s, and early land pays back fastest.` });
+    // the coach itself cues the first send at 5 s (the #1 openers' median is ~4.8 s); only a clearly late start is worth a note
+    if (m.first > 7) notes.push({ level: "warn", t: m.first, text: `Could improve by starting sooner: the first expansion was at ${m.first.toFixed(1)} s; the best openers start at about 5 s.` });
     if (o.mine.idle >= 5) notes.push({ level: "warn", t: 0, text: `Could improve by putting opening troops into empty land: they sat past peak interest for ${C.fmtTime(o.mine.idle)}.` });
     if (o.mine.unused >= 5) notes.push({ level: "warn", t: 0, text: `Could improve by claiming empty land sooner in the opening: it waited ${C.fmtTime(o.mine.unused)} while troops were spare.` });
     return notes;
