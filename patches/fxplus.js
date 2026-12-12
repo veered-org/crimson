@@ -34,6 +34,12 @@ export default (/** @type {ModUtils} */ modUtils) => {
             modUtils.replace(/^/, `window.__fxInc=function(){return{rate:function(p){return ${rate[2]}.${rate[3]}(p)},soft:function(p){return ${rate[2]}.${soft[1]}(p)},hard:function(p){return ${rate[2]}.${hard[1]}(p)},gain:function(){return ${gainM[1]}.${gainM[2]}},tick:function(){return ${tickHolder[1]}.${tick[3]}()}}};`);
         });
 
+        // Base interest rate for a player's land share (the game's own table, before the early-game boost
+        // and the above-peak cut): window.__fxBase(p). Defined the first time the game pays interest.
+        tryHook("baseRate", () => modUtils.replaceOne(
+            /(\w+)=(\w+)\[(\w+)\.(\w+)\(\((\w+)\.(\w+)-1\)\*(\w+)\.(\w+)\[(\w+)\],\5\.(\w+)\)\]/g,
+            "(window.__fxBase||(window.__fxBase=function(q){return $2[$3.$4(($5.$6-1)*$7.$8[q],$5.$10)]})),$1=$2[$3.$4(($5.$6-1)*$7.$8[$9],$5.$10)]"));
+
         // Attack events: (attacker, troops, target) for alerts, feed and scouting
         tryHook("attacks", () => modUtils.replaceOne(
             /(this\.(\w+)=function\((\w+),(\w+),(\w+)\)\{)((\w+)\.(\w+)\.(\w+)\[\3\]=\7\.\8\.\9\[\5\]=8,)/g,

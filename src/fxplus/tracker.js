@@ -189,17 +189,29 @@ function analyzeEmptyLand(me) {
 
 /* ---------- timers & recommendations ---------- */
 
-function secondsToCap(p) {
-    const bal0 = C.balances()[p], land = C.lands()[p], soft = C.softCap(p), rate = C.interestRate(p);
+// Ticks until your troops reach peak interest, copying the game's own income step by step:
+//  - interest on ticks ending in 9: max(1, rate × troops / 10000), where rate = the land-share base rate,
+//    raised early on to 100 × (13440 − 6 × tick) / 1920 until tick 1920 (that boost falls every tick);
+//  - land income (your land in troops) on ticks ending in 99, after the interest.
+// Exact to the tick, so it counts down 1 per tick instead of jumping by 10s.
+const gdiv = (a, b) => Math.floor((a + 0.5) / b);
+function ticksToCap(p) {
+    const bal0 = C.balances()[p], land = C.lands()[p], soft = C.softCap(p), now = C.tick(), rateNow = C.interestRate(p);
     if (bal0 >= soft) return 0;
-    let bal = bal0, ticks = 0;
-    while (bal < soft && ticks < 20000) {
-        bal += Math.max(1, Math.floor(rate * bal / 1e4));   // every 10 ticks
-        ticks += 10;
-        if (ticks % 100 === 0) bal += land;                 // land income
+    const boost = T => T < 1920 ? gdiv(100 * (13440 - 6 * T), 1920) : 0;
+    let base = window.__fxBase?.(p);
+    if (!(base >= 0)) base = rateNow;                      // hook missing: assume today's rate holds
+    const model = T => Math.min(Math.max(Math.max(boost(T), base), 0), 700);
+    const k = model(now) > 0 ? rateNow / model(now) : 1;   // custom-income games scale the rate
+    let bal = bal0, T = now + 1 + (19 - ((now + 1) % 10)) % 10;   // next tick ending in 9
+    for (; T < now + 40000; T += 10) {
+        bal += Math.max(1, Math.floor(Math.min(700, Math.floor(model(T) * k)) * bal / 1e4));
+        if (T % 100 === 99) bal += land;
+        if (bal >= soft) return T - now;
     }
-    return ticks >= 20000 ? Infinity : ticks / tps;
+    return Infinity;
 }
+function secondsToCap(p) { return ticksToCap(p) / tps; }
 
 // best teammate to send troops to (re-checked every 3 s; border scans only for the 6 biggest teammates)
 let mateCache = { t: -1e9, v: null };
@@ -255,7 +267,7 @@ function buildRecommendations() {
     const spare = Math.max(0, bal - reserve);
     const fill = soft > 0 ? bal / soft : 0;
     const t2cap = secondsToCap(me);
-    G.timer = { fill, soft, hard, rate, secondsToCap: t2cap, capped: bal >= soft };
+    G.timer = { fill, soft, hard, rate, secondsToCap: t2cap, ticksToCap: ticksToCap(me), capped: bal >= soft };
 
     // expansion into empty land
     const el = G.emptyLand, nextToMe0 = el?.nextToMe ?? 0;
