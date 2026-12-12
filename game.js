@@ -1,5 +1,5 @@
-window.__fxHooks = ["view", "pixels", "income", "attacks", "borders", "gfx", "noStoreLinks", "noWatermark", "hqBackground", "expand", "leaderboard", "hideLeaderboard", "teamColors", "pie", "attackBoxesY", "attackData", "attackBoxes", "emojis",
-	"targetSignal", "emojiPicker", "hideBalance", "hideStats", "messages", "peace", "pact", "stalemate", "peaceVotes", "hideBar"
+window.__fxHooks = ["view", "pixels", "income", "baseRate", "attacks", "borders", "gfx", "noStoreLinks", "noWatermark", "hqBackground", "expand", "leaderboard", "hideLeaderboard", "teamColors", "pie", "attackBoxesY", "attackData", "attackBoxes",
+	"emojis", "targetSignal", "emojiPicker", "hideBalance", "hideStats", "messages", "peace", "pact", "stalemate", "peaceVotes", "hideBar"
 ];
 window.__fxPeace = {
 	state: function() {
@@ -7920,8 +7920,10 @@ function ci() {
 
 	function aQP(player) {
 		var eT, ko;
-		return bD.h7.kW(player) && player < aE.l9 ? 0 : (eT = aQN[bO.gC((aE.fi - 1) * ah.hZ[player], aE.kt)], bi.l6() < 1920 && (eT = Math.max(bO.gC(100 * (13440 - 6 * bi.l6()), 1920), eT)), ko = af.kp(player), ah.hn[player] > ko && (eT -= bO.gC(2 *
-			eT * (ah.hn[player] - ko), ko)), Math.min(Math.max(eT, 0), 700))
+		return bD.h7.kW(player) && player < aE.l9 ? 0 : ((window.__fxBase || (window.__fxBase = function(q) {
+				return aQN[bO.gC((aE.fi - 1) * ah.hZ[q], aE.kt)]
+			})), eT = aQN[bO.gC((aE.fi - 1) * ah.hZ[player], aE.kt)], bi.l6() < 1920 && (eT = Math.max(bO.gC(100 * (13440 - 6 * bi.l6()), 1920), eT)), ko = af.kp(player), ah.hn[player] > ko && (eT -= bO.gC(2 * eT * (ah.hn[player] - ko), ko)),
+			Math.min(Math.max(eT, 0), 700))
 	}
 
 	function aQe(oO) {
