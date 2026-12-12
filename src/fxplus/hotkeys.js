@@ -34,6 +34,17 @@ function onBestTick(action, waitText) {
     const me = C.me();
     if (C.balances()?.[me] >= C.softCap(me)) return action();
     const t0 = C.tick();
+    // a big send (40%+) within 10 ticks of the land payout (ticks ending in 99) waits for it, so it goes out with that income
+    const big = (window.__fx?.keybindFunctions?.getAbsolute?.() || 0) >= 0.4, landSoon = t0 % 100 >= 90;
+    if (big && landSoon) {
+        waiting = true;
+        flash(waitText.replace("next payout", "land payout"), true);
+        const iv = setInterval(() => {
+            const t = C.tick();
+            if (t % 100 < 90 || t - t0 >= 12 || !C.inGame()) { clearInterval(iv); waiting = false; action(); }
+        }, 8);
+        return;
+    }
     if (t0 % 10 === 0) return action();
     waiting = true;
     flash(waitText, true);

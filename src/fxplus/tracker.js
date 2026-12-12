@@ -104,6 +104,14 @@ function onAttack(attacker, troops, target) {
         G.hits = G.hits.filter(h => t - h.t < 15);
         const partner = G.hits.find(h => h.target === target && (attacker === me ? h.a !== me : h.a === me));
         G.hits.push({ a: attacker, target, t });
+        // a teammate opens a real attack on an enemy next to you: prompt you to join in
+        if (attacker !== me && t >= 45 && C.alive(me) && !C.pact(target)) {
+            const nb = G.neighbors?.find(x => x.p === target && x.border >= 3), tb = C.balances()?.[target] || 0;
+            if (nb && troops >= 0.2 * tb) {
+                G.joinTarget = { p: target, until: t + 8, ally: attacker };
+                alert("join:" + target, "high", `Join: ${G.names[attacker]} is hitting ${G.names[target]}. Hit them now.`, 30);
+            }
+        }
         if (partner) {
             const ally = attacker === me ? partner.a : attacker, j = G.coach.joint, last = j[j.length - 1];
             G.jointUntil = t + 20;
@@ -327,6 +335,9 @@ function buildRecommendations() {
         if (ranked[0]) G.bestTarget = ranked[0].n.p;
     }
 
+    // a teammate just opened on an enemy next to you: that's the target for the next few seconds
+    if (G.joinTarget && nowSec() < G.joinTarget.until && targets.some(n => n.p === G.joinTarget.p)) G.bestTarget = G.joinTarget.p;
+
     // defense reminder
     const danger = hostile.filter(n => n.bal > bal * 1.2 && n.border > 0).sort((a, b) => b.bal - a.bal)[0];
     if (danger) recs.push({ level: "warn", text: `Keep about ${C.fmt(reserve)} back: ${danger.name} has ${(danger.bal / Math.max(bal, 1)).toFixed(1)}× your troops on your border` });
@@ -533,6 +544,25 @@ function computeOpening() {
 }
 
 // how each human opened: first expansion, number, size (% of troops) and timing (% of cap)
+// your first minute next to the 3 biggest openers in this game, 10 s at a time: sends, typical %, sends at players
+function openingCard(me) {
+    const o = G.opening;
+    if (!o || o.n < 3 || !o.list.has(me)) return null;
+    const tops = [...o.list.entries()].filter(([p]) => p !== me).sort((a, b) => b[1].land - a[1].land).slice(0, 3).map(([p]) => p);
+    if (!tops.length) return null;
+    const med = a => { if (!a.length) return 0; const s = a.slice().sort((x, y) => x - y); return s[s.length >> 1]; };
+    const by = (p, a, b) => G.log.filter(e => e[1] === p && e[0] >= a * 10 && e[0] < b * 10);
+    const first = p => { const e = G.log.find(e => e[1] === p); return e ? e[0] / 10 : null; };
+    const rows = [[0, 10], [10, 20], [20, 30], [30, 40], [40, 50], [50, 60]].map(([a, b]) => {
+        const m = by(me, a, b), tl = tops.map(p => by(p, a, b)), all = tl.flat();
+        return { w: `${a}–${b} s`, me: { n: m.length, pct: med(m.map(e => e[4])), pl: m.filter(e => e[2] >= 0).length },
+            top: { n: all.length / tops.length, pct: med(all.map(e => e[4])), pl: all.filter(e => e[2] >= 0).length / tops.length } };
+    });
+    const fts = tops.map(first).filter(x => x != null);
+    return { tops: tops.map(p => G.names[p]), rows, myFirst: first(me), topFirst: fts.length ? fts.reduce((s, x) => s + x, 0) / fts.length : null,
+        myLand: o.list.get(me).land, topLand: Math.round(tops.reduce((s, p) => s + (o.list.get(p)?.land || 0), 0) / tops.length) };
+}
+
 function openingFeatures(o) {
     const per = new Map();
     for (const e of G.log) {
@@ -628,6 +658,7 @@ function finishGame(reason) {
         kills, killedBy: G.killedBy[me] >= 0 ? G.names[G.killedBy[me]] : null, diedAt: G.myDeathAt,
         attacks: G.attacksBy[me], idleCap: c.idleCap, coach: notes, series,
         opening: (o => o ? { score: o.score, rank: o.rank, of: G.opening.n, land: o.land } : null)(G.opening?.list.get(me)),
+        openingCard: openingCard(me),
     };
 
     // scouting records (humans only, not replays/singleplayer)

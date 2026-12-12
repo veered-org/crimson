@@ -220,7 +220,8 @@ function updateHud() {
     }
     const tb = $("fxp-target"), bt = G.bestTarget;
     tb.style.display = bt != null && C.alive(bt) ? "block" : "none";
-    if (bt != null) tb.textContent = `🎯 ${C.nameOf(bt)}${prefs.attackKey ? " · " + prefs.attackKey.toUpperCase() : ""}`;
+    const joining = G.joinTarget && G.joinTarget.p === bt && (Date.now() - G.startedAt) / 1000 < G.joinTarget.until;
+    if (bt != null) tb.textContent = `${joining ? "🤝 Join: " : "🎯 "}${C.nameOf(bt)}${prefs.attackKey ? " · " + prefs.attackKey.toUpperCase() : ""}`;
     if (el.dataset.flash) { /* keep the hotkey feedback visible */ }
     else if (el.dataset.cue) { el.className = "xp go"; el.textContent = el.dataset.cue; }   // opening coach
     else if (el.dataset.cuewait) { el.className = "xp wait"; el.textContent = el.dataset.cuewait; }
@@ -259,6 +260,18 @@ function trendHtml(r) {
         <div class="stat">Wins<b>${wins} of ${prev.length}</b></div></div>`;
 }
 // what wins: first-minute habits vs opening score, over every opening logged
+// your first minute vs the 3 biggest openers: sends · typical % (sends at players)
+function openingCardHtml(c) {
+    if (!c) return "";
+    const cell = x => x.n ? `${Math.round(x.n * 10) / 10} · ${x.pct}%${x.pl >= 0.5 ? ` <small style="opacity:.7">(${Math.round(x.pl * 10) / 10} at players)</small>` : ""}` : "–";
+    const diff = (m, t) => (t.n - m.n >= 1.5 ? ' style="color:#ffd35c"' : "");
+    return `<h3>Opening vs the top 3 <small style="opacity:.6;font-weight:400">${esc(c.tops.join(", "))}</small></h3>
+    <table style="width:100%;border-collapse:collapse;font-size:.92em"><tr style="opacity:.7"><td></td><td>You</td><td>Top 3</td></tr>
+    <tr><td>First send</td><td>${c.myFirst != null ? c.myFirst.toFixed(1) + " s" : "–"}</td><td>${c.topFirst != null ? c.topFirst.toFixed(1) + " s" : "–"}</td></tr>
+    ${c.rows.map(r => `<tr><td>${r.w}</td><td${diff(r.me, r.top)}>${cell(r.me)}</td><td>${cell(r.top)}</td></tr>`).join("")}
+    <tr><td>Land at 60 s</td><td><b>${C.fmt(c.myLand)}</b></td><td><b>${C.fmt(c.topLand)}</b></td></tr></table>`;
+}
+
 function whatWinsHtml() {
     const w = gamelog.whatWins();
     if (w.openings < 10) return `<h3>What wins</h3><p style="opacity:.75">${w.openings} openings logged so far; the table fills in after a few games.</p>`;
@@ -290,6 +303,7 @@ function showReport(r) {
         <div class="stat">Kills<b>${r.kills.length}</b></div>
         <div class="stat">${r.killedBy ? "Killed by" : "Attacks"}<b>${esc(r.killedBy ?? String(r.attacks))}</b></div>
       </div>
+      ${openingCardHtml(r.openingCard)}
       ${trendHtml(r)}
       <details><summary style="cursor:pointer;margin-top:8px">What wins</summary>${whatWinsHtml()}</details>
       </div><div>

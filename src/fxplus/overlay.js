@@ -307,6 +307,17 @@ function buildSpawnLayer() {
             score[i] = Math.max(0, score[i] + 0.25 * top0 * Math.max(-1.5, Math.min(1.5, adj)));
         }
     }
+    // strong known players who already picked a start: keep away from them (a strong neighbour is what ends good openings)
+    const strong = auras.filter(a => !a.bot && !a.me && a.str >= 0.4);
+    if (strong.length && !zombie) {
+        const top0 = Math.max(...cand.map(i => score[i]), 1e-9), rr = (R2 * 2) ** 2;
+        for (const i of cand) {
+            const x = i % gw, y = (i - x) / gw;
+            let pen = 0;
+            for (const a of strong) { const d2 = (a.x / k - x) ** 2 + (a.y / k - y) ** 2; if (d2 < rr) pen += (0.3 + a.str) * (1 - d2 / rr); }
+            score[i] = Math.max(0, score[i] - 0.4 * top0 * Math.min(1.5, pen));
+        }
+    }
     // top 3 separated spots
     const top = [];
     const idx = cand.slice().sort((a, b) => score[b] - score[a]);
@@ -734,6 +745,12 @@ function render() {
             ctx.fillStyle = "rgba(8,20,16,0.85)"; ctx.fill();
             ctx.lineWidth = Math.max(2, r * 0.18); ctx.strokeStyle = i === 0 ? "#5dffa0" : "rgba(150,255,200,0.8)"; ctx.stroke();
             ctx.fillStyle = "#fff"; ctx.fillText(String(i + 1), x, y + 1);
+            if (i === 0) {
+                ctx.font = `bold ${Math.round(r * 0.9)}px Lexend, Trebuchet MS`;
+                ctx.lineWidth = 4; ctx.strokeStyle = "rgba(0,0,0,.75)"; ctx.strokeText("Best start", x, y + r * 2.6);
+                ctx.fillStyle = "#5dffa0"; ctx.fillText("Best start", x, y + r * 2.6);
+                ctx.font = `bold ${Math.round(r)}px Lexend, Trebuchet MS`;
+            }
         });
     }
 
