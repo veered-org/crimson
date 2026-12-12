@@ -72,10 +72,14 @@ export function attackBestTarget() {
 }
 // the expand key: always expand first; nothing to expand into → attack the best target
 export function expandOrAttack() {
+    const G = tracker.current();
+    // no real room left (crumbs only) and a target to hit: attack instead of expanding into crumbs
+    const attackFirst = G && (!G.expand || G.preferAttack) && G.bestTarget != null;
     onBestTick(() => {
+        if (attackFirst && attackNow()) return;
         if (expandNow(true)) return;
         if (!attackNow()) flash("No empty land, no target", false);
-    }, tracker.current()?.expand ? "Expanding on next payout…" : "Attacking on next payout…");
+    }, G?.expand ? "Expanding on next payout…" : "Attacking on next payout…");
 }
 window.__crimsonAttackBest = attackBestTarget;
 

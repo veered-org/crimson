@@ -279,8 +279,11 @@ function buildRecommendations() {
 
     // expansion into empty land
     const el = G.emptyLand, nextToMe0 = el?.nextToMe ?? 0;
-    // a few stray pixels of empty land (behind water, inside your border) don't count as room to expand
-    const nextToMe = nextToMe0 >= Math.max(40, 0.01 * (land || 0)) ? nextToMe0 : 0;
+    // a few stray pixels of empty land (behind water, inside your border) don't count as room to expand;
+    // from 40 s it has to be worth it (8% of your land), else it's time to attack players. The game's own check decides
+    // whether there is anything to expand into at all.
+    const tNow = nowSec(), minRoom = tNow >= 40 ? Math.max(60, 0.08 * (land || 0)) : Math.max(40, 0.01 * (land || 0));
+    const nextToMe = nextToMe0 >= minRoom && C.canExpand(me) !== false ? nextToMe0 : 0;
     G.expand = null;
     if (nextToMe > 0) {
         const cost = nextToMe * C.NEUTRAL_COST;
@@ -333,6 +336,15 @@ function buildRecommendations() {
     if (G.bestTarget == null && targets.length) {
         const ranked = targets.filter(n => n.border >= 3).map(n => ({ n, sc: n.border / (1 + n.den) * (n.bal < bal ? 2 : 0.5) })).sort((a, b) => b.sc - a.sc);
         if (ranked[0]) G.bestTarget = ranked[0].n.p;
+    }
+
+    // a weak bot next to you costs about as much per px as empty land (2) and doesn't run out: from 40 s, hit it
+    // instead of expanding into what's left (bots take land from you, empty land doesn't, so this also clears a threat)
+    G.preferAttack = false;
+    if (nowSec() >= 40) {
+        const bot = targets.filter(n => C.isBot(n.p) && n.border >= 3 && n.den <= 1.5 * C.NEUTRAL_COST && n.bal < bal)
+            .sort((a, b) => a.den - b.den || b.border - a.border)[0];
+        if (bot && (!G.expand || (G.emptyLand?.nextToMe || 0) < 0.25 * (land || 1))) { G.bestTarget = bot.p; G.preferAttack = true; }
     }
 
     // a teammate just opened on an enemy next to you: that's the target for the next few seconds
@@ -481,7 +493,7 @@ function sample() {
     }
 
     // empty land (every 2.5 s; heavier)
-    if (now - lastEmptyAt > 2500) {
+    if (now - lastEmptyAt > (nowSec() < 90 ? 1000 : 2500)) {   // every second in the opening
         lastEmptyAt = now;
         G.emptyLand = analyzeEmptyLand(me);
     }

@@ -75,7 +75,7 @@ export default (/** @type {ModUtils} */ modUtils) => {
         // Expand hotkey: the game's own "attack empty land" order (only when you border empty land)
         tryHook("expand", () => {
             const m = modUtils.matchOne(/if\((\w+)\.(\w+)\((\w+)\)\)(\w+)\.(\w+)\.(\w+)\((\w+)\.(\w+)\(\),(\w+)\.(\w+)\);else for\(var/g);
-            modUtils.replace(/^/, `window.__fxExpand=function(p){if(${m[1]}.${m[2]}(p)){${m[4]}.${m[5]}.${m[6]}(${m[7]}.${m[8]}(),${m[9]}.${m[10]});return!0}return!1};window.__fxAttack=function(t){${m[4]}.${m[5]}.${m[6]}(${m[7]}.${m[8]}(),t);return!0};`);
+            modUtils.replace(/^/, `window.__fxExpand=function(p){if(${m[1]}.${m[2]}(p)){${m[4]}.${m[5]}.${m[6]}(${m[7]}.${m[8]}(),${m[9]}.${m[10]});return!0}return!1};window.__fxCanExpand=function(p){return!!${m[1]}.${m[2]}(p)};window.__fxAttack=function(t){${m[4]}.${m[5]}.${m[6]}(${m[7]}.${m[8]}(),t);return!0};`);
         });
 
         // Leaderboard: smaller (Crimson setting) and expose its size for the emoji bar below it

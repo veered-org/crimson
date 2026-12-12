@@ -39,6 +39,8 @@ export const expandingTroops = p => {
         return s;
     } catch { return 0; }
 };
+/** the game's own check: is there empty land p can expand into right now? (null if unknown) */
+export const canExpand = p => { try { return window.__fxCanExpand ? !!window.__fxCanExpand(p) : null; } catch { return null; } };
 /** you have a non-aggression pact with p */
 export const pact = p => { try { return !!window.__fxPact?.(p); } catch { return false; } };
 

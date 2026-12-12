@@ -95,7 +95,7 @@ setInterval(() => {
         if (busy && !push) due = false;
 
         // big prompt
-        const key = (prefs.expandKey || "E").toUpperCase(), pctCue = i >= 0 ? PLAN[i][2] : 10, what = G.expand ? "expand" : "attack";
+        const key = (prefs.expandKey || "E").toUpperCase(), pctCue = i >= 0 ? PLAN[i][2] : 10, what = G.expand && !G.preferAttack ? "expand" : `attack ${C.nameOf(G.bestTarget)}${C.isBot(G.bestTarget) ? " (bot)" : ""}`;
         if (due) showCue("go", `PRESS ${key}`, `${what} · ${pctCue}%`, null);
         else if (!G.expand && !(t >= 45 && G.bestTarget != null)) showCue(null);
         else if (lastAt < 0) showCue("wait", "WAIT", `first send in ${Math.max(0, FIRST - t).toFixed(1)} s`, t / FIRST);
@@ -106,7 +106,7 @@ setInterval(() => {
         if (!el) return;
         if (due) {
             const key = (prefs.expandKey || "").toUpperCase(), pct = i >= 0 ? PLAN[i][2] : 8;
-            const txt = `${key ? key + ": " : ""}${push ? "finishing push" : G.expand ? "expand" : "attack"} now · ${pct}%`;
+            const txt = `${key ? key + ": " : ""}${push ? "finishing push" : G.expand && !G.preferAttack ? "expand" : "attack"} now · ${pct}%`;
             if (!el.dataset.cue) { el.dataset.cue = txt; window.__crimsonSfx?.("ping"); }
             el.dataset.cue = txt;
             delete el.dataset.cuewait;
