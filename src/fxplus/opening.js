@@ -18,7 +18,36 @@ const regrowAt = t => t < 40 ? 1.8 : 1.3;
 document.head.appendChild(Object.assign(document.createElement("style"), { textContent: `
 @keyframes pc-cue{0%,100%{box-shadow:0 0 0 0 rgba(80,220,130,0);background:rgba(40,160,90,.3)}50%{box-shadow:0 0 16px 4px rgba(80,220,130,.9);background:rgba(60,200,110,.7)}}
 #fxp-hud #fxp-expand[data-cue]{animation:pc-cue .55s ease-in-out infinite;color:#fff!important;border:1px solid #8dffb6!important}
-#fxp-hud #fxp-expand{cursor:pointer}` }));
+#fxp-hud #fxp-expand{cursor:pointer}
+@keyframes pc-go{0%,100%{transform:translateX(-50%) scale(1);box-shadow:0 0 0 0 rgba(80,255,150,0)}50%{transform:translateX(-50%) scale(1.06);box-shadow:0 0 28px 8px rgba(80,255,150,.75)}}
+#pc-cue{position:fixed;left:50%;transform:translateX(-50%);z-index:7;display:none;min-width:11em;padding:.35em .9em .45em;border-radius:14px;text-align:center;cursor:pointer;
+  font-family:Lexend,"Trebuchet MS",sans-serif;color:#fff;user-select:none;background:rgba(30,30,36,.88);border:2px solid rgba(255,255,255,.25)}
+#pc-cue .big{font-weight:800;font-size:1.9em;letter-spacing:.04em;line-height:1.1}
+#pc-cue .sm{font-size:.9em;opacity:.85;margin-top:.1em}
+#pc-cue .bar{height:.35em;border-radius:.2em;background:rgba(255,255,255,.15);margin-top:.35em;overflow:hidden}
+#pc-cue .bar i{display:block;height:100%;width:0;background:#ffd35c}
+#pc-cue.go{background:linear-gradient(180deg,#22b45f,#137a3e);border-color:#8dffb6;animation:pc-go .6s ease-in-out infinite}
+#pc-cue.wait .big{color:#ffd35c}` }));
+
+// the big prompt above the attack bar: PRESS E (green, pulsing) or WAIT (with how long / how far)
+const cueEl = Object.assign(document.createElement("div"), { id: "pc-cue" });
+cueEl.innerHTML = `<div class="big"></div><div class="sm"></div><div class="bar"><i></i></div>`;
+cueEl.addEventListener("pointerdown", e => { e.stopPropagation(); e.preventDefault(); if (C.inGame() && !C.isSpawnPhase()) expandOrAttack(); });
+for (const ev of ["mousedown", "mouseup", "click", "touchstart"]) cueEl.addEventListener(ev, e => e.stopPropagation());
+function showCue(state, big, sm, frac) {
+    if (!cueEl.isConnected) document.body.appendChild(cueEl);
+    if (!state) { cueEl.style.display = "none"; return; }
+    const z = window.__crimsonZoom?.() || 1, ab = document.getElementById("pc-abar");
+    const top = ab && ab.style.display !== "none" && ab.offsetHeight ? ab.getBoundingClientRect().top : innerHeight - 40;
+    cueEl.style.fontSize = (13 * z).toFixed(1) + "px";
+    cueEl.style.bottom = (innerHeight - top + 14) + "px";
+    cueEl.className = state;
+    cueEl.children[0].textContent = big;
+    cueEl.children[1].textContent = sm;
+    cueEl.children[2].style.display = frac == null ? "none" : "block";
+    if (frac != null) cueEl.children[2].firstChild.style.width = Math.round(100 * Math.max(0, Math.min(1, frac))) + "%";
+    cueEl.style.display = "block";
+}
 
 const kf = () => window.__fx?.keybindFunctions;
 let game = null, phase = -1, sent = 0, lastAt = -1, after = 0, measureAt = 0, pushed = false;
@@ -30,7 +59,7 @@ setInterval(() => {
         const G = tracker.current(), me = C.me();
         const on = prefs.enabled && prefs.openingCoach !== false && G && C.inGame() && !C.isSpawnPhase() && !C.isReplay() && C.alive(me);
         const t = on ? (Date.now() - G.startedAt) / 1000 : -1;
-        if (!on || t > 60 || t < 0) { if (el) { delete el.dataset.cue; delete el.dataset.cuewait; } if (!on) game = null; return; }
+        if (!on || t > 60 || t < 0) { if (el) { delete el.dataset.cue; delete el.dataset.cuewait; } showCue(null); if (!on) game = null; return; }
         if (game !== G) { game = G; phase = -1; sent = G.attacksBy?.[me] || 0; lastAt = -1; after = 0; measureAt = 0; pushed = false; }
 
         // attack % for this step
@@ -57,11 +86,21 @@ setInterval(() => {
         const pctNow = (i >= 0 ? PLAN[i][2] : 10) / 100, out = C.expandingTroops(me);
         const busy = G.expand && out > 0.5 * pctNow * bal;
         if (busy && !push) due = false;
+
+        // big prompt
+        const key = (prefs.expandKey || "E").toUpperCase(), pctCue = i >= 0 ? PLAN[i][2] : 10, what = G.expand ? "expand" : "attack";
+        if (due) showCue("go", `PRESS ${key}`, `${what} · ${pctCue}%`, null);
+        else if (!G.expand && !(t >= 45 && G.bestTarget != null)) showCue(null);
+        else if (lastAt < 0) showCue("wait", "WAIT", `first send in ${Math.max(0, FIRST - t).toFixed(1)} s`, t / FIRST);
+        else if (t < 10) showCue("wait", "WAIT", `next send in ${Math.max(0, 10 - t).toFixed(1)} s`, (t - lastAt) / Math.max(0.1, 10 - lastAt));
+        else if (busy) showCue("wait", "WAIT", `still expanding · ${C.fmt(out)} out`, null);
+        else if (after > 0) showCue("wait", "WAIT", `troops growing`, Math.max((bal / after - 1) / (REGROW - 1), (t - lastAt) / MAXGAP));
+        else showCue("wait", "WAIT", "", null);
         if (!el) return;
         if (due) {
             const key = (prefs.expandKey || "").toUpperCase(), pct = i >= 0 ? PLAN[i][2] : 8;
             const txt = `${key ? key + ": " : ""}${push ? "finishing push" : G.expand ? "expand" : "attack"} now · ${pct}%`;
-            if (!el.dataset.cue) { el.dataset.cue = txt; if (t < 40) window.__crimsonSfx?.("ping"); }
+            if (!el.dataset.cue) { el.dataset.cue = txt; window.__crimsonSfx?.("ping"); }
             el.dataset.cue = txt;
             delete el.dataset.cuewait;
         } else {
