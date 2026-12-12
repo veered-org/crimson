@@ -50,7 +50,7 @@ function showCue(state, big, sm, frac) {
 }
 
 const kf = () => window.__fx?.keybindFunctions;
-let game = null, phase = -1, sent = 0, lastAt = -1, after = 0, measureAt = 0, pushed = false;
+let game = null, phase = -1, sent = 0, lastAt = -1, after = 0, measureAt = 0, pushed = false, setTen = false;
 
 setInterval(() => {
     const el = document.getElementById("fxp-expand");
@@ -59,8 +59,10 @@ setInterval(() => {
         const G = tracker.current(), me = C.me();
         const on = prefs.enabled && prefs.openingCoach !== false && G && C.inGame() && !C.isSpawnPhase() && !C.isReplay() && C.alive(me);
         const t = on ? (Date.now() - G.startedAt) / 1000 : -1;
+        // after the opening: 10% per send (what the fastest-growing players used from 2 to 4 min, whatever their troops)
+        if (on && t > 60 && game === G && !setTen) { setTen = true; kf()?.setAbsolute?.(0.10); kf()?.repaintAttackPercentageBar?.(); }
         if (!on || t > 60 || t < 0) { if (el) { delete el.dataset.cue; delete el.dataset.cuewait; } showCue(null); if (!on) game = null; return; }
-        if (game !== G) { game = G; phase = -1; sent = G.attacksBy?.[me] || 0; lastAt = -1; after = 0; measureAt = 0; pushed = false; }
+        if (game !== G) { game = G; phase = -1; sent = G.attacksBy?.[me] || 0; lastAt = -1; after = 0; measureAt = 0; pushed = false; setTen = false; }
 
         // attack % for this step
         const i = PLAN.findIndex(([a, b]) => t >= a && t < b);
