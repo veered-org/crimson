@@ -52,6 +52,10 @@ setInterval(() => {
         else due = true;                                                         // 50–60 s: keep sending
         // no empty land left next to you after the land grab: nothing to cue (the target box shows who to attack)
         due = due && !!(G.expand || (t >= 45 && G.bestTarget != null));
+        // your last expansion still has troops out: those earn no interest, so wait until it's nearly spent
+        const pctNow = (i >= 0 ? PLAN[i][2] : 10) / 100, out = C.expandingTroops(me);
+        const busy = G.expand && out > 0.5 * pctNow * bal;
+        if (busy && !push) due = false;
         if (!el) return;
         if (due) {
             const key = (prefs.expandKey || "").toUpperCase(), pct = i >= 0 ? PLAN[i][2] : 8;
@@ -62,7 +66,8 @@ setInterval(() => {
         } else {
             delete el.dataset.cue;
             // between sends (10–50 s): how far your troops have regrown toward the next send
-            if (t >= 10 && t < 50 && lastAt >= 0 && after > 0 && G.expand) el.dataset.cuewait = `Next send: ${Math.max(0, Math.min(99, Math.round(100 * (bal / after - 1) / (REGROW - 1))))}%`;
+            if (busy) el.dataset.cuewait = `Expanding… ${C.fmt(out)} still out`;
+            else if (t >= 10 && t < 50 && lastAt >= 0 && after > 0 && G.expand) el.dataset.cuewait = `Next send: ${Math.max(0, Math.min(99, Math.round(100 * (bal / after - 1) / (REGROW - 1))))}%`;
             else delete el.dataset.cuewait;
         }
     } catch (e) { console.error("[crimson opening]", e); }

@@ -30,6 +30,15 @@ export const isBot = p => p >= humans();
 export const teamOf = p => isTeamGame() ? getVar("playerTeamColors")?.[p] : p;
 export const allied = (a, b) => a === b || (isTeamGame() && teamOf(a) === teamOf(b));
 export const alive = p => (lands()?.[p] ?? 0) > 0;
+/** troops p still has in attacks on empty land (they earn no interest while they're out) */
+export const expandingTroops = p => {
+    try {
+        const d = window.__fxAtkData, n = d?.count(p) || 0, np = maxPlayers();
+        let s = 0;
+        for (let i = 0; i < n; i++) if (d.target(p, i) >= np) s += d.troops(p, i);
+        return s;
+    } catch { return 0; }
+};
 /** you have a non-aggression pact with p */
 export const pact = p => { try { return !!window.__fxPact?.(p); } catch { return false; } };
 
