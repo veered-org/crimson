@@ -1,4 +1,8 @@
 // Opening coach (first minute after spawn), copying the #1 opener of each of your games.
+//  12-12 fix (your 32-score game): when a lot of empty land opens up (30–45 s), the #1 kept sending ~26% about every
+//  second while earlier sends were still out; the coach made you WAIT for 1.8× regrowth and for your expansion to
+//  run dry, so you fell from ahead at 30 s to 41st at 60 s. Now: send again at 1.25× regrowth (or 3 s), and only
+//  hold back when the troops already out cover all the empty land next to you.
 //  12-12 (19 games, the #1 opener in each): first send at ~5 s (30%), 34–38% sends into empty land until 40 s,
 //  each sent once troops have regrown ~1.8–2× (no single giant push: only half of them made one), 24% from 40 s,
 //  then 12–14% sends turning on players at ~47 s while still taking empty land to the end of the minute.
@@ -11,9 +15,9 @@ import tracker from "./tracker.js";
 import { prefs } from "./prefs.js";
 import { expandOrAttack } from "./hotkeys.js";
 
-const PLAN = [[0, 10, 30], [10, 20, 34], [20, 36, 36], [36, 40, 38], [40, 45, 24], [45, 50, 12], [50, 55, 14], [55, 60, 11]];   // [from s, to s, attack %]
-const FIRST = 5, PUSH = 999, MAXGAP = 4;
-const regrowAt = t => t < 40 ? 1.8 : 1.3;
+const PLAN = [[0, 10, 30], [10, 20, 32], [20, 40, 32], [40, 45, 24], [45, 50, 12], [50, 60, 12]];   // [from s, to s, attack %]
+const FIRST = 5, PUSH = 999, MAXGAP = 3;
+const regrowAt = t => t < 40 ? 1.25 : 1.2;
 
 document.head.appendChild(Object.assign(document.createElement("style"), { textContent: `
 @keyframes pc-cue{0%,100%{box-shadow:0 0 0 0 rgba(80,220,130,0);background:rgba(40,160,90,.3)}50%{box-shadow:0 0 16px 4px rgba(80,220,130,.9);background:rgba(60,200,110,.7)}}
@@ -80,13 +84,14 @@ setInterval(() => {
         if (lastAt < 0) due = t >= FIRST;                                        // first send
         else if (t < 10) due = false;                                            // one send before 10 s
         else if (t >= PUSH && t < 40 && !pushed) due = push = true;              // finishing push
-        else if (t < 50) due = regrown && t - lastAt >= 1;                       // send again once troops have regrown
+        else if (t < 50) due = regrown && t - lastAt >= 0.8;                     // send again once troops have regrown
         else due = true;                                                         // 50–60 s: keep sending
         // no empty land left next to you after the land grab: nothing to cue (the target box shows who to attack)
         due = due && !!(G.expand || (t >= 45 && G.bestTarget != null));
         // your last expansion still has troops out: those earn no interest, so wait until it's nearly spent
         const pctNow = (i >= 0 ? PLAN[i][2] : 10) / 100, out = C.expandingTroops(me);
-        const busy = G.expand && out > 0.5 * pctNow * bal;
+        const room = (G.emptyLand?.nextToMe || 0) * C.NEUTRAL_COST;          // troops it takes to fill the empty land next to you
+        const busy = G.expand && out > 0 && out >= room;
         if (busy && !push) due = false;
 
         // big prompt
