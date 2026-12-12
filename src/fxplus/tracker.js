@@ -303,8 +303,8 @@ function buildRecommendations() {
     }
 
     // interest
-    if (bal >= hard && hard > 0) recs.push({ level: "go", text: `Troops are at the cap (150%, ${C.fmt(hard)}): they can't grow any more. Spend them.` });
-    else if (bal >= soft) recs.push({ level: "go", text: `Past peak interest (${Math.round(fill * 100)}%): interest falls above ${C.fmt(soft)}; the cap is ${C.fmt(hard)} (150%). Spend them.` });
+    if (bal >= hard && hard > 0) recs.push({ level: "go", text: `Troops are at the cap (150%, ${C.fmt(hard)}): they can't grow any more. Good time to spend them.` });
+    else if (bal >= soft) recs.push({ level: "go", text: `Past peak interest (${Math.round(fill * 100)}%): interest falls above ${C.fmt(soft)}; the cap is ${C.fmt(hard)} (150%). Good time to spend them.` });
 
     // safe at the back: no enemies and no empty land next to you, troops piling up → send them to the teammate who needs them most:
     // under heavy attack first, then one in the middle of an attack, then one next to a weak enemy, else the strongest
@@ -360,7 +360,7 @@ function buildRecommendations() {
     const t = nowSec();
     // end of the opening: slow down for ~20 s so troops catch up with all that new land
     G.slowDown = t >= 60 && t < 80 && !G.replay;
-    if (t >= 60 && t < 65 && !G.replay) alert("slow60", "high", "1 minute: slow down. Let troops build for about 20 s before you expand more.", 999);
+    if (t >= 60 && t < 65 && !G.replay) alert("slow60", "high", "1 minute: a good moment to slow down and let troops build for about 20 s.", 999);
     if (t >= 50 && land > 0 && !G.replay) {
         const lands = C.lands(), bals = C.balances();
         const others = [];
@@ -372,14 +372,14 @@ function buildRecommendations() {
         const myDen = bal / land;
         if (bigger < 5 && med > 0 && myDen < med * 0.6) {
             G.thin = true;
-            const msg = `You're thin: ${myDen.toFixed(1)} troops/px vs ${med.toFixed(1)} ${near.length >= 2 ? "next to you" : "for others"}. Stop expanding and let troops build.`;
+            const msg = `Thin: ${myDen.toFixed(1)} troops/px vs ${med.toFixed(1)} ${near.length >= 2 ? "next door" : "for others"}. Could help to pause expanding and let troops build.`;
             recs.unshift({ level: "warn", text: msg });
             alert("thin", "high", msg, 45);
         }
         // strong neighbours: leave them alone, hit the weaker ones
         for (const n of targets) {
             if (n.border < 3 || n.bal < bal * 1.5) continue;
-            alert("strong:" + n.p, "high", `Strong neighbor: ${n.name} has ${(n.bal / Math.max(bal, 1)).toFixed(1)}× your troops. Don't attack them; hit weaker neighbors.`, 120);
+            alert("strong:" + n.p, "high", `Strong neighbor: ${n.name} has ${(n.bal / Math.max(bal, 1)).toFixed(1)}× your troops.`, 120);
         }
     }
 
@@ -606,9 +606,9 @@ function openingNotes(o, feats) {
         const av = k => tops.reduce((s, f) => s + f[k], 0) / tops.length;
         notes.push({ level: "info", t: 0, text: `Top ${tops.length} openers here: first expansion at ${av("first").toFixed(1)} s, ${Math.round(av("k"))} expansions, ~${Math.round(av("pct"))}% of troops each, sent at ~${Math.round(av("fill"))}% of cap. You: ${mf.k ? mf.first.toFixed(1) + " s" : "none"}, ${mf.k}, ~${mf.pct}%, ~${mf.fill}%.` });
     }
-    if (m.first > 5) notes.push({ level: "warn", t: m.first, text: `Your first expansion was at ${Math.round(m.first)} s. Early land pays back fastest: start expanding in the first few seconds.` });
-    if (o.mine.idle >= 5) notes.push({ level: "warn", t: 0, text: `In the opening you sat past peak interest for ${C.fmtTime(o.mine.idle)}. Put those troops into empty land.` });
-    if (o.mine.unused >= 5) notes.push({ level: "warn", t: 0, text: `In the opening, empty land next to you waited ${C.fmtTime(o.mine.unused)} while you had spare troops.` });
+    if (m.first > 5) notes.push({ level: "warn", t: m.first, text: `Could improve by starting sooner: the first expansion was at ${Math.round(m.first)} s, and early land pays back fastest.` });
+    if (o.mine.idle >= 5) notes.push({ level: "warn", t: 0, text: `Could improve by putting opening troops into empty land: they sat past peak interest for ${C.fmtTime(o.mine.idle)}.` });
+    if (o.mine.unused >= 5) notes.push({ level: "warn", t: 0, text: `Could improve by claiming empty land sooner in the opening: it waited ${C.fmtTime(o.mine.unused)} while troops were spare.` });
     return notes;
 }
 
@@ -641,17 +641,17 @@ function finishGame(reason) {
     const c = G.coach, notes = [];
     if (c.idleCap >= 10) {
         const longest = c.idleSpans.reduce((m, s) => (s.end - s.start > m.end - m.start ? s : m), { start: 0, end: 0 });
-        notes.push({ level: "warn", t: longest.start, text: `You sat past peak interest for ${C.fmtTime(c.idleCap)} in total; the longest stretch was ${C.fmtTime(longest.start)}–${C.fmtTime(longest.end)}. Interest falls past that point, so those troops earned less.` });
+        notes.push({ level: "warn", t: longest.start, text: `Could improve by spending troops past peak interest when no one is attacking: they sat above it for ${C.fmtTime(c.idleCap)} in total (longest ${C.fmtTime(longest.start)}–${C.fmtTime(longest.end)}), where interest falls.` });
     }
-    if (c.safeIdle >= 15) notes.push({ level: "warn", t: c.safeAt, text: `You had no enemies next to you and 70%+ troops for ${C.fmtTime(c.safeIdle)} (first at ${C.fmtTime(c.safeAt)}). Send them to a teammate who is under attack or attacking${c.giveTo ? " (like " + c.giveTo + ")" : ""}: troops at the back don't win land.` });
-    if (c.unusedLand >= 8) notes.push({ level: "warn", text: `Empty land next to you went unclaimed for ${C.fmtTime(c.unusedLand)} while you had spare troops. Expand sooner: empty land costs only ${C.NEUTRAL_COST} troops per px.` });
-    c.losses.forEach(l => notes.push({ level: "high", t: l.t, text: `${C.fmtTime(l.t)}: you lost ${Math.round(l.pct * 100)}% of your land (${C.fmt(l.lost)} px) to ${l.by}.` }));
-    c.overcommits.forEach(o => notes.push({ level: "mid", t: o.t, text: `${C.fmtTime(o.t)}: an attack left you with ${C.fmt(o.left)} troops while ${o.who} had ${C.fmt(o.theirs)} next to you.` }));
+    if (c.safeIdle >= 15) notes.push({ level: "warn", t: c.safeAt, text: `Could improve by sending spare troops to a teammate who is under attack or attacking${c.giveTo ? " (like " + c.giveTo + ")" : ""}: there were no enemies next door and 70%+ troops for ${C.fmtTime(c.safeIdle)} (first at ${C.fmtTime(c.safeAt)}).` });
+    if (c.unusedLand >= 8) notes.push({ level: "warn", text: `Could improve by expanding sooner: empty land next door stayed unclaimed for ${C.fmtTime(c.unusedLand)} while troops were spare (it costs only ${C.NEUTRAL_COST} troops per px).` });
+    c.losses.forEach(l => notes.push({ level: "high", t: l.t, text: `${C.fmtTime(l.t)}: lost ${Math.round(l.pct * 100)}% of the land (${C.fmt(l.lost)} px) to ${l.by}.` }));
+    c.overcommits.forEach(o => notes.push({ level: "mid", t: o.t, text: `${C.fmtTime(o.t)}: could improve by keeping a bigger reserve; an attack left ${C.fmt(o.left)} troops at home while ${o.who} had ${C.fmt(o.theirs)} next door.` }));
     if (!notes.length) notes.push({ level: "go", text: "No major mistakes found: troops kept working and land held." });
     notes.unshift(...openingNotes(G.opening, feats));
     if (c.joint.length) {
         const e = c.joint[0];
-        notes.push({ level: "go", t: e.t, text: `You joined forces with teammates ${c.joint.length === 1 ? "once" : c.joint.length + " times"} (first: with ${e.ally} on ${e.target} at ${C.fmtTime(e.t)}). Hitting the same enemy together is usually a strong move.` });
+        notes.push({ level: "go", t: e.t, text: `Joined forces with teammates ${c.joint.length === 1 ? "once" : c.joint.length + " times"} (first: with ${e.ally} on ${e.target} at ${C.fmtTime(e.t)}). Hitting the same enemy together is usually a strong move.` });
     }
 
     // compact series for charts: me + top 5 by peak land
