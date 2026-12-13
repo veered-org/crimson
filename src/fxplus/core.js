@@ -41,6 +41,13 @@ export const expandingTroops = p => {
 };
 /** the game's own check: is there empty land p can expand into right now? (null if unknown) */
 export const canExpand = p => { try { return window.__fxCanExpand ? !!window.__fxCanExpand(p) : null; } catch { return null; } };
+// the game's name-tag slots: 2 = pact with you (255) or their pending pact request (1–254, counts down);
+// 3 = this player suggested you attack someone, 4 = the player they named (both count down)
+const slot = (p, s) => { try { return window.__fxSlot ? window.__fxSlot(p, s) | 0 : 0; } catch { return 0; } };
+/** "pact" (in force), "offer" (p asked you for one and is waiting), or "" */
+export const pactState = p => { const v = slot(p, 2); return v === 255 ? "pact" : v > 0 ? "offer" : ""; };
+/** open "attack X together" suggestions: who suggested (from) and who they named (at) */
+export const jointAsks = n => { const from = [], at = []; for (let p = 0; p < n; p++) { if (slot(p, 3) > 0) from.push(p); if (slot(p, 4) > 0) at.push(p); } return { from, at }; };
 /** you have a non-aggression pact with p */
 export const pact = p => { try { return !!window.__fxPact?.(p); } catch { return false; } };
 

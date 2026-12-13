@@ -85,7 +85,7 @@ function onAttack(attacker, troops, target) {
     if (attacker >= G.n) return;
     G.attacksBy[attacker]++;
     if (target < G.n) { G.lastAttacker[target] = attacker; G.lastAttackAt[target] = t; }
-    if (attacker === me) G.myLastAttackAt = t;
+    if (attacker === me) { G.myLastAttackAt = t; if (target < G.n) (G.myHitAt ||= {})[target] = t; }
     // you just attacked a much stronger player
     if (attacker === me && target < G.n && !C.allied(target, me) && !G.replay && t >= 40) {
         const b = C.balances(), r = (b?.[target] || 0) / Math.max(1, (b?.[me] || 0) + troops);
@@ -261,6 +261,55 @@ function pickTeammate(me) {
     return best;
 }
 
+// ---------- alliances (non-aggression pacts) ----------
+// The game: a pact forms when both ask; it ends the moment either attacks the other. Advice follows your own
+// strategy: a pact with a strong neighbor frees troops; one with your easiest target rules out cheap land;
+// and the leader gains most from pacts, since in the end the strongest wins.
+const fmtR = r => `${r >= 10 ? Math.round(r) : r.toFixed(1)}× ${r < 1 ? "weaker" : "stronger"}`;
+function alliances(me, bal, land, nb) {
+    const t = nowSec(), lands = C.lands(), bals = C.balances();
+    let leader = -1, total = 0;
+    for (let p = 0; p < G.n; p++) { total += lands[p] || 0; if (p < G.humans && lands[p] > 0 && (leader < 0 || lands[p] > lands[leader])) leader = p; }
+    const near = p => nb.find(n => n.p === p && n.border >= 3), rel = p => (bals[p] || 0) / Math.max(1, bal);
+    const now = new Map();
+    for (let p = 0; p < G.n; p++) { if (p === me || !(lands[p] > 0)) continue; const s = C.pactState(p); if (s) now.set(p, s); }
+    const was = G.pacts || new Map();
+    for (const [p, s] of now) {
+        if (was.get(p) === s) continue;
+        const name = G.names[p], r = rel(p), nx = near(p), where = nx ? ", next door" : "";
+        if (s === "pact") {
+            (G.pactLog ||= []).push({ t, p, name });
+            alert("pact:" + p, "low", `Pact with ${name} (${fmtR(r)}${where}). Attacking them ends it.`, 5);
+        } else {
+            const adv = p === leader && lands[p] > 1.3 * land ? "they lead the map, and a pact helps the leader most"
+                : nx && r >= 1.2 ? "accepting secures that border"
+                : nx && G.bestTarget === p ? "they're your best target right now; a pact rules them out"
+                : nx && r <= 0.6 ? "they're weaker; a pact rules out easy land"
+                : nx ? "a pact frees troops from that border" : "not next to you, so little changes either way";
+            alert("offer:" + p, "high", `${name} offers a pact (${fmtR(r)}${where}): ${adv}.`, 30);
+        }
+    }
+    for (const [p, s] of was) if (s === "pact" && now.get(p) !== "pact" && lands[p] > 0) {
+        const byMe = t - (G.myHitAt?.[p] ?? -99) < 3;
+        alert("pactend:" + p, "mid", byMe ? `Pact with ${G.names[p]} ended: attacking them breaks it.` : `Pact with ${G.names[p]} ended.`, 10);
+    }
+    G.pacts = now;
+    // a pact partner pulling ahead
+    if (leader >= 0 && now.get(leader) === "pact" && t >= 90 && lands[leader] > 1.5 * land)
+        alert("pactlead:" + leader, "mid", `Pact partner ${G.names[leader]} leads the map (${Math.round(100 * lands[leader] / Math.max(1, total))}% of the land). The pact keeps them safe from you.`, 180);
+    // "X suggests you attack Y": if Y is next to you, E hits them for the next 10 s
+    const asks = C.jointAsks(G.n), seen = G.askSeen ||= new Set();
+    for (const q of asks.at) {
+        if (seen.has(q) || q === me || C.allied(q, me) || now.get(q) === "pact" || !(lands[q] > 0)) continue;
+        seen.add(q);
+        const from = asks.from.filter(x => x !== me && x !== q).map(x => G.names[x]).slice(0, 2).join(" and ") || "A player";
+        const nx = near(q), r = rel(q);
+        if (nx) G.joinTarget = { p: q, until: t + 10, ally: asks.from[0] ?? -1 };
+        alert("ask:" + q, nx ? "high" : "mid", `${from} suggests attacking ${G.names[q]} (${fmtR(r)})${nx ? ": next door, E hits them" : ", not next to you"}.`, 30);
+    }
+    for (const q of [...seen]) if (!asks.at.includes(q)) seen.delete(q);
+}
+
 function buildRecommendations() {
     const me = C.me(), bal = C.balances()[me], land = C.lands()[me];
     const soft = C.softCap(me), hard = C.hardCap(me), rate = C.interestRate(me);
@@ -270,7 +319,7 @@ function buildRecommendations() {
     const nb = G.neighbors;
     const hostile = nb.filter(n => !n.ally);
     const targets = hostile.filter(n => !C.pact(n.p));   // never suggest attacking a pact partner
-    const biggestThreat = hostile.reduce((m, n) => Math.max(m, n.bal), 0);
+    const biggestThreat = hostile.reduce((m, n) => Math.max(m, C.pact(n.p) ? 0.3 * n.bal : n.bal), 0);   // a pact partner can still break it, but rarely does
     const reserve = Math.min(bal * 0.6, biggestThreat * 0.5);
     const spare = Math.max(0, bal - reserve);
     const fill = soft > 0 ? bal / soft : 0;
@@ -347,11 +396,13 @@ function buildRecommendations() {
         if (bot && (!G.expand || (G.emptyLand?.nextToMe || 0) < 0.25 * (land || 1))) { G.bestTarget = bot.p; G.preferAttack = true; }
     }
 
+    if (!G.replay && !C.isZombie()) alliances(me, bal, land, nb);
+
     // a teammate just opened on an enemy next to you: that's the target for the next few seconds
     if (G.joinTarget && nowSec() < G.joinTarget.until && targets.some(n => n.p === G.joinTarget.p)) G.bestTarget = G.joinTarget.p;
 
     // defense reminder
-    const danger = hostile.filter(n => n.bal > bal * 1.2 && n.border > 0).sort((a, b) => b.bal - a.bal)[0];
+    const danger = targets.filter(n => n.bal > bal * 1.2 && n.border > 0).sort((a, b) => b.bal - a.bal)[0];
     if (danger) recs.push({ level: "warn", text: `Keep about ${C.fmt(reserve)} back: ${danger.name} has ${(danger.bal / Math.max(bal, 1)).toFixed(1)}× your troops on your border` });
 
     // 12-10 (your games): big + thin right after the opening is what got you eliminated, not the opening itself.
@@ -379,7 +430,8 @@ function buildRecommendations() {
         // strong neighbours: leave them alone, hit the weaker ones
         for (const n of targets) {
             if (n.border < 3 || n.bal < bal * 1.5) continue;
-            alert("strong:" + n.p, "high", `Strong neighbor: ${n.name} has ${(n.bal / Math.max(bal, 1)).toFixed(1)}× your troops.`, 120);
+            const offer = C.pactState(n.p) === "offer";
+            alert("strong:" + n.p, "high", `Strong neighbor: ${n.name} has ${(n.bal / Math.max(bal, 1)).toFixed(1)}× your troops.${C.isTeamGame() ? "" : offer ? " They offered a pact: accepting secures that border." : " A pact would secure that border."}`, 120);
         }
     }
 
@@ -655,6 +707,11 @@ function finishGame(reason) {
         notes.push({ level: "go", t: e.t, text: `Joined forces with teammates ${c.joint.length === 1 ? "once" : c.joint.length + " times"} (first: with ${e.ally} on ${e.target} at ${C.fmtTime(e.t)}). Hitting the same enemy together is usually a strong move.` });
     }
 
+    if (G.pactLog?.length) {
+        const names = [...new Set(G.pactLog.map(x => x.name))];
+        notes.push({ level: "info", t: G.pactLog[0].t, text: `Pacts: ${names.join(", ")} (first at ${C.fmtTime(G.pactLog[0].t)}).` });
+    }
+
     // compact series for charts: me + top 5 by peak land
     const top = [...Array(n).keys()].filter(p => p !== me && G.peakLand[p] > 0).sort((a, b) => G.peakLand[b] - G.peakLand[a]).slice(0, 5);
     const stride = Math.max(1, Math.ceil(G.samples.length / 300));
@@ -665,7 +722,7 @@ function finishGame(reason) {
         id: G.startedAt, date: new Date(G.startedAt).toISOString(), reason,
         mode: G.team ? "team" : G.single ? "single" : "ffa", replay: G.replay,
         map: (() => { try { return __fx.customLobby?.isActive?.() ? "custom" : (window[dictionary.mapHolder]?.[dictionary.mapInfo]?.name ?? ""); } catch { return ""; } })(),
-        players: startPlayers, humans: G.humans, name: G.names[me],
+        players: startPlayers, humans: G.humans, name: G.names[me], pacts: (G.pactLog || []).map(x => [Math.round(x.t), x.p]),
         place: G.place[me] || aliveList.indexOf(me) + 1, won, duration,
         peakLand: myPeakLand, peakShare: myPeakLand / totalLand, peakTroops: myPeakBal,
         kills, killedBy: G.killedBy[me] >= 0 ? G.names[G.killedBy[me]] : null, diedAt: G.myDeathAt,

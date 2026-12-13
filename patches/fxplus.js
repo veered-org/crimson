@@ -205,7 +205,7 @@ export default (/** @type {ModUtils} */ modUtils) => {
         // Non-aggression pact with you: window.__fxPact(player) → true while the pact holds
         tryHook("pact", () => modUtils.replaceOne(
             /this\.(\w+)=function\((\w+)\)\{return 255===(\w+)\[\2\+2\*(\w+)\.(\w+)\]\}/g,
-            "this.$1=window.__fxPact=function($2){return 255===$3[$2+2*$4.$5]}"));
+            "this.$1=window.__fxPact=function($2){return 255===$3[$2+2*$4.$5]},window.__fxSlot=function(p,s){return $3[p+s*$4.$5]}"));
 
         // Would a peace vote end in a stalemate (true) or make the largest player / team the winner (false)?
         tryHook("stalemate", () => modUtils.replaceOne(

@@ -795,7 +795,8 @@ function strengthTag() {
         {
             const r = t / mine, s = r >= 10 ? Math.round(r) : r >= 0.995 ? r.toFixed(1) : r >= 0.1 ? r.toFixed(1) : r.toFixed(2);
             const col = C.allied(p, me) ? "#8fc8ff" : r < 0.5 ? "#7be08a" : r <= 1.5 ? "#f2d15c" : "#ff6b6b";
-            rel = `<b style="color:${col}">${s}× ${r < 1 ? "weaker" : r > 1 ? "stronger" : "even"}</b>`;
+            const ps = C.pactState(p);
+            rel = `<b style="color:${col}">${s}× ${r < 1 ? "weaker" : r > 1 ? "stronger" : "even"}</b>${ps === "pact" ? " 🤝 pact" : ps === "offer" ? " 🤝 offers pact" : ""}`;
         }
         const z = window.__crimsonZoom?.() || 1;
         strTag.innerHTML = rel;
