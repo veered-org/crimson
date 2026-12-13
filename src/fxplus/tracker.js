@@ -778,7 +778,7 @@ function finishGame(reason) {
             me, humans: G.humans, ids, names: ids.map(p => G.names[p]), bot: ids.map(p => p >= G.humans),
             place: ids.map(p => G.place[p] || 0), killedBy: ids.map(p => G.killedBy[p]), winner: winner ?? -1,
             spawn: G.spawnPos || null, times: keep.map(x => Math.round(x.t * 10)), frames,
-            attacks: G.log, opening: feats, report: { place: report.place, players: report.players, won: report.won, peakShare: report.peakShare },
+            attacks: G.log, opening: feats, report: { place: report.place, players: report.players, won: report.won, peakShare: report.peakShare, pacts: report.pacts },
         });
     }
     if (!G.replay && G.spawnPos && G.mapKey && duration >= 30)
