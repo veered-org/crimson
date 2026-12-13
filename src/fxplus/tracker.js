@@ -421,7 +421,9 @@ function buildRecommendations() {
         const dens = near.length >= 2 ? near : others.map(p => bals[p] / lands[p]);
         const med = dens.length ? dens.slice().sort((a, b) => a - b)[dens.length >> 1] : 0;
         const myDen = bal / land;
-        if (bigger < 5 && med > 0 && myDen < med * 0.6) {
+        // 12-13 (18 of your games): the top 3 at 5 min stayed at ~1.0× the median density from 1 to 3 min; you ran at
+        // ~0.8× and drew attacks (0.15× your troops in 2:00–3:00 vs 0.01× for them). So until 3 min, 0.8× already counts as thin.
+        if (bigger < 5 && med > 0 && myDen < med * (t < 180 ? 0.8 : 0.6)) {
             G.thin = true;
             const msg = `Thin: ${myDen.toFixed(1)} troops/px vs ${med.toFixed(1)} ${near.length >= 2 ? "next door" : "for others"}. Could help to pause expanding and let troops build.`;
             recs.unshift({ level: "warn", text: msg });
@@ -707,6 +709,23 @@ function finishGame(reason) {
         notes.push({ level: "go", t: e.t, text: `Joined forces with teammates ${c.joint.length === 1 ? "once" : c.joint.length + " times"} (first: with ${e.ally} on ${e.target} at ${C.fmtTime(e.t)}). Hitting the same enemy together is usually a strong move.` });
     }
 
+    // 1:30 density, and send size/rate after 3 min, against what the top 3 at 5 min did in your games
+    {
+        const s90 = G.samples.find(x => x.t >= 90);
+        if (s90 && s90.land[me] > 0) {
+            const ds = []; for (let p = 0; p < Math.min(n, G.humans); p++) if (s90.land[p] > 0) ds.push(s90.bal[p] / s90.land[p]);
+            ds.sort((a, b) => a - b);
+            const r = (s90.bal[me] / s90.land[me]) / Math.max(1e-9, ds[ds.length >> 1] || 1);
+            const hit = G.log.filter(e => e[2] === me && e[0] >= 900 && e[0] < 1800).reduce((a, e) => a + e[3], 0);
+            if (r < 0.7) notes.push({ level: "warn", t: 90, text: `Could improve by letting troops catch up after the land grab: at 1:30 troops per px were ${r.toFixed(1)}× the middle player's (the top players stay near 1×)${hit > 0 ? `, and ${C.fmt(hit)} troops came at you in 1:30–3:00` : ""}.` });
+        }
+        const end = Math.min(duration, 600), mins = (end - 180) / 60;
+        const mine = G.log.filter(e => e[1] === me && e[0] >= 1800 && e[0] < end * 10 && e[4] > 0);
+        if (mins >= 1.5 && mine.length >= 3) {
+            const pcts = mine.map(e => e[4]).sort((a, b) => a - b), pm = pcts[pcts.length >> 1], rate = mine.length / mins;
+            if (pm >= 16 && rate < 6) notes.push({ level: "info", t: 180, text: `Could improve by sending smaller and more often after 3:00: the top players sent ~10% about 8 times a minute; this game, ~${pm}% about ${Math.round(rate)} times a minute.` });
+        }
+    }
     if (G.pactLog?.length) {
         const names = [...new Set(G.pactLog.map(x => x.name))];
         notes.push({ level: "info", t: G.pactLog[0].t, text: `Pacts: ${names.join(", ")} (first at ${C.fmtTime(G.pactLog[0].t)}).` });
