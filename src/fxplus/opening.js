@@ -1,4 +1,9 @@
 // Opening coach (first minute after spawn), copying the #1 opener of each of your games.
+//  12-13 (big lobbies, 80+ players): the top 10% there send ~27–35% at ~2.2× regrowth until 30 s, then ~1.3×
+//  (7 sends in 30–40 s), and when the empty land runs out (often by 35 s on a crowded map) they turn on players
+//  straight away (first hit at ~42 s vs ~57 s in small lobbies). Your two big-lobby openings sat 10 s with no room
+//  (land flat 35–45 s while troops piled up). Now: when no empty land is left from 25 s, the cue says attack the
+//  best target at 15%, and the regrowth wait is 2× before 30 s, 1.3× for 30–40 s, 1.15× after.
 //  12-12 fix (your 32-score game): when a lot of empty land opens up (30–45 s), the #1 kept sending ~26% about every
 //  second while earlier sends were still out; the coach made you WAIT for 1.8× regrowth and for your expansion to
 //  run dry, so you fell from ahead at 30 s to 41st at 60 s. Now: send again at 1.25× regrowth (or 3 s), and only
@@ -16,8 +21,9 @@ import { prefs } from "./prefs.js";
 import { expandOrAttack } from "./hotkeys.js";
 
 const PLAN = [[0, 10, 30], [10, 20, 32], [20, 40, 32], [40, 45, 24], [45, 50, 12], [50, 60, 12]];   // [from s, to s, attack %]
-const FIRST = 5, PUSH = 999, MAXGAP = 3;
-const regrowAt = t => t < 40 ? 1.25 : 1.2;
+const FIRST = 5, PUSH = 999, EARLY_HIT = 15, ATTACK_FROM = 25;
+const regrowAt = t => t < 30 ? 2.0 : t < 40 ? 1.3 : 1.15;
+const maxGapAt = t => t < 30 ? 5 : 2.5;
 
 document.head.appendChild(Object.assign(document.createElement("style"), { textContent: `
 @keyframes pc-cue{0%,100%{box-shadow:0 0 0 0 rgba(80,220,130,0);background:rgba(40,160,90,.3)}50%{box-shadow:0 0 16px 4px rgba(80,220,130,.9);background:rgba(60,200,110,.7)}}
@@ -54,7 +60,7 @@ function showCue(state, big, sm, frac) {
 }
 
 const kf = () => window.__fx?.keybindFunctions;
-let game = null, phase = -1, sent = 0, lastAt = -1, after = 0, measureAt = 0, pushed = false, setTen = false;
+let game = null, phase = -1, sent = 0, lastAt = -1, after = 0, measureAt = 0, pushed = false, setTen = false, hitMode = false;
 
 setInterval(() => {
     const el = document.getElementById("fxp-expand");
@@ -66,15 +72,18 @@ setInterval(() => {
         // after the opening: 10% per send (what the fastest-growing players used from 2 to 4 min, whatever their troops)
         if (on && t > 60 && game === G && !setTen) { setTen = true; kf()?.setAbsolute?.(0.10); kf()?.repaintAttackPercentageBar?.(); }
         if (!on || t > 60 || t < 0) { if (el) { delete el.dataset.cue; delete el.dataset.cuewait; } showCue(null); if (!on) game = null; return; }
-        if (game !== G) { game = G; phase = -1; sent = G.attacksBy?.[me] || 0; lastAt = -1; after = 0; measureAt = 0; pushed = false; setTen = false; }
+        if (game !== G) { game = G; phase = -1; sent = G.attacksBy?.[me] || 0; lastAt = -1; after = 0; measureAt = 0; pushed = false; setTen = false; hitMode = false; }
 
         // attack % for this step
         const i = PLAN.findIndex(([a, b]) => t >= a && t < b);
-        if (i >= 0 && i !== phase) {
-            phase = i;
-            kf()?.setAbsolute?.(PLAN[i][2] / 100);
+        // out of empty land before 45 s with someone to hit: attack at 15% instead of the land-grab size
+        const hitNow = t >= ATTACK_FROM && t < 45 && G.bestTarget != null && (!G.expand || G.preferAttack);
+        if ((i >= 0 && i !== phase) || hitNow !== hitMode) {
+            phase = i; hitMode = hitNow;
+            kf()?.setAbsolute?.((hitNow ? EARLY_HIT : PLAN[i][2]) / 100);
             kf()?.repaintAttackPercentageBar?.();
         }
+        const MAXGAP = maxGapAt(t);
         // your sends: note when, then (a moment later, once the troops have left) how many you kept
         const nowSent = G.attacksBy?.[me] || 0, bal = C.balances()?.[me] || 0;
         if (nowSent > sent) { sent = nowSent; lastAt = t; after = 0; measureAt = performance.now() + 300; if (t >= PUSH) pushed = true; }
@@ -87,7 +96,7 @@ setInterval(() => {
         else if (t < 50) due = regrown && t - lastAt >= 0.8;                     // send again once troops have regrown
         else due = true;                                                         // 50–60 s: keep sending
         // no empty land left next to you after the land grab: nothing to cue (the target box shows who to attack)
-        due = due && !!(G.expand || (t >= 45 && G.bestTarget != null));
+        due = due && !!(G.expand || (t >= ATTACK_FROM && G.bestTarget != null));
         // your last expansion still has troops out: those earn no interest, so wait until it's nearly spent
         const pctNow = (i >= 0 ? PLAN[i][2] : 10) / 100, out = C.expandingTroops(me);
         const room = (G.emptyLand?.nextToMe || 0) * C.NEUTRAL_COST;          // troops it takes to fill the empty land next to you
@@ -95,9 +104,9 @@ setInterval(() => {
         if (busy && !push) due = false;
 
         // big prompt
-        const key = (prefs.expandKey || "E").toUpperCase(), pctCue = i >= 0 ? PLAN[i][2] : 10, what = G.expand && !G.preferAttack ? "expand" : `attack ${C.nameOf(G.bestTarget)}${C.isBot(G.bestTarget) ? " (bot)" : ""}`;
+        const key = (prefs.expandKey || "E").toUpperCase(), pctCue = hitMode ? EARLY_HIT : i >= 0 ? PLAN[i][2] : 10, what = G.expand && !G.preferAttack ? "expand" : `attack ${C.nameOf(G.bestTarget)}${C.isBot(G.bestTarget) ? " (bot)" : ""}`;
         if (due) showCue("go", `PRESS ${key}`, `${what} · ${pctCue}%`, null);
-        else if (!G.expand && !(t >= 45 && G.bestTarget != null)) showCue(null);
+        else if (!G.expand && !(t >= ATTACK_FROM && G.bestTarget != null)) showCue(null);
         else if (lastAt < 0) showCue("wait", "WAIT", `first send in ${Math.max(0, FIRST - t).toFixed(1)} s`, t / FIRST);
         else if (t < 10) showCue("wait", "WAIT", `next send in ${Math.max(0, 10 - t).toFixed(1)} s`, (t - lastAt) / Math.max(0.1, 10 - lastAt));
         else if (busy) showCue("wait", "WAIT", `still expanding · ${C.fmt(out)} out`, null);
@@ -105,7 +114,7 @@ setInterval(() => {
         else showCue("wait", "WAIT", "", null);
         if (!el) return;
         if (due) {
-            const key = (prefs.expandKey || "").toUpperCase(), pct = i >= 0 ? PLAN[i][2] : 8;
+            const key = (prefs.expandKey || "").toUpperCase(), pct = hitMode ? EARLY_HIT : i >= 0 ? PLAN[i][2] : 8;
             const txt = `${key ? key + ": " : ""}${push ? "finishing push" : G.expand && !G.preferAttack ? "expand" : "attack"} now · ${pct}%`;
             if (!el.dataset.cue) { el.dataset.cue = txt; window.__crimsonSfx?.("ping"); }
             el.dataset.cue = txt;
