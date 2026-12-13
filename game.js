@@ -8285,6 +8285,8 @@ function ck() {
 		return 0 < em && (aO.a4F(50, player), aI2[aC] = 0, 255 === em)
 	}, this.aA0 = window.__fxPact = function(player) {
 		return 255 === aI2[player + 2 * aE.fi]
+	}, window.__fxSlot = function(p, s) {
+		return aI2[p + s * aE.fi]
 	}
 }
 
