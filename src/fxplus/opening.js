@@ -1,4 +1,6 @@
 // Opening coach (first minute after spawn), copying the #1 opener of each of your games.
+//  12-14 (40 games): your openings that started by 4.5 s ranked clearly better than the ones at 5–6.5 s, and across
+//  all players 3.5–5.5 s is the best start. The press lands 0.3–1 s after the cue, so the cue moved from 5 s to 3 s.
 //  12-13 (big lobbies, 80+ players): the top 10% there send ~27–35% at ~2.2× regrowth until 30 s, then ~1.3×
 //  (7 sends in 30–40 s), and when the empty land runs out (often by 35 s on a crowded map) they turn on players
 //  straight away (first hit at ~42 s vs ~57 s in small lobbies). Your two big-lobby openings sat 10 s with no room
@@ -21,7 +23,7 @@ import { prefs } from "./prefs.js";
 import { expandOrAttack } from "./hotkeys.js";
 
 const PLAN = [[0, 10, 30], [10, 20, 32], [20, 40, 32], [40, 45, 24], [45, 50, 12], [50, 60, 12]];   // [from s, to s, attack %]
-const FIRST = 5, PUSH = 999, EARLY_HIT = 15, ATTACK_FROM = 25;
+const FIRST = 3, PUSH = 999, EARLY_HIT = 15, ATTACK_FROM = 25;
 const regrowAt = t => t < 30 ? 2.0 : t < 40 ? 1.3 : 1.15;
 const maxGapAt = t => t < 30 ? 5 : 2.5;
 
@@ -59,6 +61,8 @@ function showCue(state, big, sm, frac) {
     cueEl.style.display = "block";
 }
 
+const showAllIn = a => showCue("go", `PRESS ${(prefs.expandKey || "E").toUpperCase()}`, `${C.nameOf(a.p)} just sent ${a.pct}%${a.onMe ? " at you" : ""}: good time to attack`, null);
+
 const kf = () => window.__fx?.keybindFunctions;
 let game = null, phase = -1, sent = 0, lastAt = -1, after = 0, measureAt = 0, pushed = false, setTen = false, hitMode = false;
 
@@ -71,7 +75,14 @@ setInterval(() => {
         const t = on ? (Date.now() - G.startedAt) / 1000 : -1;
         // after the opening: 10% per send (what the fastest-growing players used from 2 to 4 min, whatever their troops)
         if (on && t > 60 && game === G && !setTen) { setTen = true; kf()?.setAbsolute?.(0.10); kf()?.repaintAttackPercentageBar?.(); }
-        if (!on || t > 60 || t < 0) { if (el) { delete el.dataset.cue; delete el.dataset.cuewait; } showCue(null); if (!on) game = null; return; }
+        // an enemy next to you just went all-in: the big prompt says so (any time from 45 s on)
+        const open = on ? tracker.allInNow() : null;
+        if (!on || t > 60 || t < 0) {
+            if (el) { delete el.dataset.cue; delete el.dataset.cuewait; }
+            if (open) showAllIn(open); else showCue(null);
+            if (!on) game = null;
+            return;
+        }
         if (game !== G) { game = G; phase = -1; sent = G.attacksBy?.[me] || 0; lastAt = -1; after = 0; measureAt = 0; pushed = false; setTen = false; hitMode = false; }
 
         // attack % for this step
@@ -105,7 +116,8 @@ setInterval(() => {
 
         // big prompt
         const key = (prefs.expandKey || "E").toUpperCase(), pctCue = hitMode ? EARLY_HIT : i >= 0 ? PLAN[i][2] : 10, what = G.expand && !G.preferAttack ? "expand" : `attack ${C.nameOf(G.bestTarget)}${C.isBot(G.bestTarget) ? " (bot)" : ""}`;
-        if (due) showCue("go", `PRESS ${key}`, `${what} · ${pctCue}%`, null);
+        if (open) showAllIn(open);
+        else if (due) showCue("go", `PRESS ${key}`, `${what} · ${pctCue}%`, null);
         else if (!G.expand && !(t >= ATTACK_FROM && G.bestTarget != null)) showCue(null);
         else if (lastAt < 0) showCue("wait", "WAIT", `first send in ${Math.max(0, FIRST - t).toFixed(1)} s`, t / FIRST);
         else if (t < 10) showCue("wait", "WAIT", `next send in ${Math.max(0, 10 - t).toFixed(1)} s`, (t - lastAt) / Math.max(0.1, 10 - lastAt));

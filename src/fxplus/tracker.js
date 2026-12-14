@@ -99,6 +99,7 @@ function onAttack(attacker, troops, target) {
         G.log.push([Math.round(t * 10), attacker, target >= G.n ? -1 : target, troops, Math.round(100 * Math.min(1, troops / bal)), Math.round(100 * bal / soft)]);
     }
     const neutral = target >= G.n;
+    if (!neutral && attacker !== me && t >= 45 && !G.replay && !C.isBot(attacker) && !C.allied(attacker, me)) setTimeout(checkAllIn, 300, G, attacker, troops, target);
     // joining forces: you and a teammate hitting the same enemy within 15 s (usually a good move)
     if (!neutral && C.allied(attacker, me) && !C.allied(target, me) && !G.replay) {
         G.hits = G.hits.filter(h => t - h.t < 15);
@@ -129,6 +130,30 @@ function onAttack(attacker, troops, target) {
     }
     if (troops >= 5000 || target === me || attacker === me)
         pushFeed("attack", neutral ? `${G.names[attacker]} → empty land (${C.fmt(troops)})` : `${G.names[attacker]} → ${G.names[target] ?? "?"} (${C.fmt(troops)})`, { a: attacker, b: neutral ? -1 : target });
+}
+
+// An enemy player next to you just sent nearly everything: their land is open for a few seconds (12-14: in 44 games,
+// players who sent 70%+ lost over a fifth of their land within 25 s 62% of the time, against 8% after small sends;
+// all four kills in the 12-14 win came right after one). Runs 0.3 s after the launch, once the troops have left.
+const ALLIN_PCT = 0.7, ALLIN_SECS = 8;
+function checkAllIn(game, p, troops, target) {
+    if (game !== G || !C.inGame()) return;
+    const me = C.me(), b = C.balances();
+    if (!b || !C.alive(me) || !C.alive(p) || C.pact(p)) return;
+    const mine = b[me] || 0, left = b[p] || 0, frac = troops / Math.max(1, troops + left);
+    if (frac < ALLIN_PCT || troops < 0.25 * mine || left > 0.5 * mine) return;
+    if (target === me && troops > mine) return;                       // too much to answer: the incoming warning covers it
+    if (!G.neighbors?.some(n => n.p === p && n.border >= 3)) return;
+    const t = nowSec(), pct = Math.round(100 * frac);
+    G.allIn = { p, pct, at: t, until: t + ALLIN_SECS, onMe: target === me };
+    G.bestTarget = p; G.preferAttack = true;
+    alert("allin:" + p, "high", `${G.names[p]} just sent ${pct}%${target === me ? " at you" : ""}: good time to attack them`, 12);
+}
+// the all-in to answer right now, if any (gone once you have hit them, or after a few seconds)
+function allInNow() {
+    const a = G?.allIn;
+    if (!a || nowSec() >= a.until || !C.alive(a.p) || (G.myHitAt?.[a.p] ?? -1) >= a.at) return null;
+    return a;
 }
 
 /* ---------- map analysis ---------- */
@@ -401,6 +426,10 @@ function buildRecommendations() {
     // a teammate just opened on an enemy next to you: that's the target for the next few seconds
     if (G.joinTarget && nowSec() < G.joinTarget.until && targets.some(n => n.p === G.joinTarget.p)) G.bestTarget = G.joinTarget.p;
 
+    // someone next to you just went all-in: hit them first
+    const open = allInNow();
+    if (open && targets.some(n => n.p === open.p)) { G.bestTarget = open.p; G.preferAttack = true; }
+
     // defense reminder
     const danger = targets.filter(n => n.bal > bal * 1.2 && n.border > 0).sort((a, b) => b.bal - a.bal)[0];
     if (danger) recs.push({ level: "warn", text: `Keep about ${C.fmt(reserve)} back: ${danger.name} has ${(danger.bal / Math.max(bal, 1)).toFixed(1)}× your troops on your border` });
@@ -660,8 +689,8 @@ function openingNotes(o, feats) {
         const av = k => tops.reduce((s, f) => s + f[k], 0) / tops.length;
         notes.push({ level: "info", t: 0, text: `Top ${tops.length} openers here: first expansion at ${av("first").toFixed(1)} s, ${Math.round(av("k"))} expansions, ~${Math.round(av("pct"))}% of troops each, sent at ~${Math.round(av("fill"))}% of cap. You: ${mf.k ? mf.first.toFixed(1) + " s" : "none"}, ${mf.k}, ~${mf.pct}%, ~${mf.fill}%.` });
     }
-    // the coach itself cues the first send at 5 s (the #1 openers' median is ~4.8 s); only a clearly late start is worth a note
-    if (m.first > 7) notes.push({ level: "warn", t: m.first, text: `Could improve by starting sooner: the first expansion was at ${m.first.toFixed(1)} s; the best openers start at about 5 s.` });
+    // the coach itself cues the first send at 3 s; only a clearly late start is worth a note
+    if (m.first > 7) notes.push({ level: "warn", t: m.first, text: `Could improve by starting sooner: the first expansion was at ${m.first.toFixed(1)} s; the best openers start at about 3–5 s.` });
     if (o.mine.idle >= 5) notes.push({ level: "warn", t: 0, text: `Could improve by putting opening troops into empty land: they sat past peak interest for ${C.fmtTime(o.mine.idle)}.` });
     if (o.mine.unused >= 5) notes.push({ level: "warn", t: 0, text: `Could improve by claiming empty land sooner in the opening: it waited ${C.fmtTime(o.mine.unused)} while troops were spare.` });
     return notes;
@@ -809,5 +838,5 @@ setInterval(() => {
     } catch (e) { console.error("[fxplus]", e); }
 }, 250);
 
-export const tracker = { onAttack, onUpdate, current, history, lastGameReport, spawnMemory, tps: () => tps };
+export const tracker = { onAttack, allInNow, onUpdate, current, history, lastGameReport, spawnMemory, tps: () => tps };
 export default tracker;
