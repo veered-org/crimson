@@ -125,7 +125,7 @@ function lang() {
 }
 const word = k => WORDS[k][lang()] || WORDS[k].en;
 // the game's own translated strings (Multiplayer / Settings), falling back to English
-const gameWord = (n, en) => { try { const t = typeof window.L === "function" ? window.L(n) : ""; return t && typeof t === "string" ? t : en; } catch { return en; } };
+const gameWord = (k, en) => { try { const n = window.__fxWords?.[k], t = n != null && typeof window.L === "function" ? window.L(n) : ""; return t && typeof t === "string" ? t : en; } catch { return en; } };
 
 const links = document.createElement("div");
 links.id = "pc-links";
@@ -267,7 +267,7 @@ function tick() {
     if (fresh.length >= 7) {
         fresh.slice(0, 7).forEach((b, i) => b.dataset.pcRole = ROLES[i]);
         // sanity check: if the game's own "Multiplayer" word sits on another button, fix the roles by text
-        const mw = gameWord(411, "Multiplayer");
+        const mw = gameWord("multi", "Multiplayer");
         const byText = fresh.find(b => b.innerText.includes(mw));
         if (byText && byText.dataset.pcRole !== "multi") {
             const i0 = fresh.indexOf(byText);
@@ -285,7 +285,7 @@ function tick() {
         // any menu button the game (re)creates is hidden here — ours are the only ones you see
         for (const b of buttons) b.classList.add("pc-gone");
         document.querySelectorAll("body > input.fx-box").forEach(i => i.classList.add("pc-gone"));
-        if (!game.multi) { const mw = gameWord(411, "Multiplayer"); game.multi = buttons.find(b => b.innerText.includes(mw)); }
+        if (!game.multi) { const mw = gameWord("multi", "Multiplayer"); game.multi = buttons.find(b => b.innerText.includes(mw)); }
         if (!game.name) game.name = document.querySelector("body > input.fx-box");
     } else {
         // outside the main menu, only the known menu buttons stay hidden
@@ -301,7 +301,7 @@ function tick() {
     if (document.activeElement !== nm && nm.value !== game.name.value) nm.value = game.name.value;
     if (game.swatch) sw.style.background = getComputedStyle(game.swatch).backgroundColor;
     const set = (k, txt) => { const t = menu.querySelector(`[data-go="${k}"] .t`); if (t.textContent !== txt) t.textContent = txt; };
-    set("multi", gameWord(411, "Multiplayer")); set("single", word("single")); set("settings", gameWord(396, "Settings"));
+    set("multi", gameWord("multi", "Multiplayer")); set("single", word("single")); set("settings", gameWord("settings", "Settings"));
     menu.querySelector(".login").style.display = location.hostname === "veered-org.github.io" ? "inline-block" : "none";
     const lastEl = menu.querySelector(".last"), h = tracker.history();
     const lk = h.length + ":" + (h[0]?.id || "");

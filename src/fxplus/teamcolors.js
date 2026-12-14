@@ -13,26 +13,32 @@ const q4 = v => Math.max(0, Math.min(252, Math.round(v))) & ~3;
 Object.defineProperty(window, "__fxTeamOn", { get: () => !!(prefs.enabled && prefs.teamColors), configurable: true });
 
 let teamIdx = new Uint8Array(0);
-window.__fxTeamRGB = (ev, m4, p, ad) => {
-    if (teamIdx.length !== ad.aNj.length) teamIdx = new Uint8Array(ad.aNj.length);
-    teamIdx[p] = ev;
-    if (!window.__fxTeamOn || !PAL[ev]) return;
-    // small per-player shade so teammates stay apart (m4 is the game's own random pick, no extra random calls)
-    const f = FILL[ev] + 0.03 * ((m4 % 5) - 2);
-    ad.aNj[p] = q4(PAL[ev][0] * f); ad.aNk[p] = q4(PAL[ev][1] * f); ad.aNl[p] = q4(PAL[ev][2] * f);
+// fill / edge = the game's [r, g, b] arrays (one value per player). Any slip here is caught: it must never stop a game from starting.
+window.__fxTeamRGB = (ev, m4, p, fill) => {
+    try {
+        const n = fill[0].length;
+        if (teamIdx.length !== n) teamIdx = new Uint8Array(n);
+        teamIdx[p] = ev;
+        if (!window.__fxTeamOn || !PAL[ev]) return;
+        // small per-player shade so teammates stay apart (m4 is the game's own random pick, no extra random calls)
+        const f = FILL[ev] + 0.03 * ((m4 % 5) - 2);
+        for (let k = 0; k < 3; k++) fill[k][p] = q4(PAL[ev][k] * f);
+    } catch (e) { console.error("[crimson team colours]", e); }
 };
-window.__fxTeamEdge = ad => {
+window.__fxTeamEdge = (fill, edge) => {
     if (!window.__fxTeamOn) return;
-    const n = ad.aNj.length, used = new Set(), me = C.me();
-    for (let p = 0; p < n; p++) used.add(teamIdx[p]);
-    const mine = me >= 0 && me < n ? teamIdx[me] : -1;
-    const myEdge = !used.has(4) ? GOLD : !used.has(7) ? WHITE : null;
-    for (let p = 0; p < n; p++) {
-        const ev = teamIdx[p], c = (myEdge && ev === mine && ev !== 0) ? myEdge : PAL[ev];
-        if (!c) continue;
-        // keep the 2 low bits the game stores in each channel
-        ad.aNn[p] = q4(c[0]) | (ad.aNj[p] & 3); ad.aNo[p] = q4(c[1]) | (ad.aNk[p] & 3); ad.aNp[p] = q4(c[2]) | (ad.aNl[p] & 3);
-    }
+    try {
+        const n = fill[0].length, used = new Set(), me = C.me();
+        for (let p = 0; p < n; p++) used.add(teamIdx[p]);
+        const mine = me >= 0 && me < n ? teamIdx[me] : -1;
+        const myEdge = !used.has(4) ? GOLD : !used.has(7) ? WHITE : null;
+        for (let p = 0; p < n; p++) {
+            const ev = teamIdx[p], c = (myEdge && ev === mine && ev !== 0) ? myEdge : PAL[ev];
+            if (!c) continue;
+            // keep the 2 low bits the game stores in each channel
+            for (let k = 0; k < 3; k++) edge[k][p] = q4(c[k]) | (fill[k][p] & 3);
+        }
+    } catch (e) { console.error("[crimson team colours]", e); }
 };
 // a player's team colour for Crimson's lists (leaderboard / attack dots): Black shows as near-black
 export const teamColorOf = p => {

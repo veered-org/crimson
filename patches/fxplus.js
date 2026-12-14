@@ -96,13 +96,15 @@ export default (/** @type {ModUtils} */ modUtils) => {
             const hdr = modUtils.matchOne(/for\(var (\w+)=(\w+)\.\1,(\w+)=(\w+)\.\3,(\w+)=\4\.\5,(\w+)=\4\.\6,(\w+)=(\w+)\.\w+-1;0<=\7;\7--\)\{var (\w+)=\1\[\7\],(\w+)=/g);
             const ad = hdr[4], aE = hdr[8], ev = hdr[9], m4 = hdr[10], aC = hdr[7];
             modUtils.replaceOne(new RegExp("(" + hdr[6] + "\\[" + aC + "\\]=\\w+\\[" + ev + "\\]\\[2\\]\\+" + m4 + "\\*\\w+\\[" + ev + "\\]\\[2\\])\\}", "g"),
-                `$1;window.__fxTeamRGB&&window.__fxTeamRGB(${ev},${m4},${aC},${ad})}`);
+                `$1;window.__fxTeamRGB&&window.__fxTeamRGB(${ev},${m4},${aC},[${ad}.${hdr[3]},${ad}.${hdr[5]},${ad}.${hdr[6]}])}`);
+            // the border colour arrays, in r, g, b order (the game's names change with every update: never hardcode them)
+            const edge = modUtils.matchOne(/(\w+)\[\w+\]=Math\.max\(\w+-40,3&\w+\),(\w+)\[\w+\]=Math\.max\(\w+-40,3&\w+\),(\w+)\[\w+\]=Math\.max\(\w+-40,3&\w+\)/g);
             // the fade toward grey: off for team games
             modUtils.replaceOne(/(\w+)\[(\w+)\]\+=(\w+)\((\w+)-\1\[\2\],2\),(\w+)\[\2\]\+=\3\(\4-\5\[\2\],2\),(\w+)\[\2\]\+=\3\(\4-\6\[\2\],2\)/g,
                 `$1[$2]+=$3($4-$1[$2],${aE}.il&&window.__fxTeamOn?1e9:2),$5[$2]+=$3($4-$5[$2],${aE}.il&&window.__fxTeamOn?1e9:2),$6[$2]+=$3($4-$6[$2],${aE}.il&&window.__fxTeamOn?1e9:2)`);
             // after the game derives border / highlight colours: bright borders
             modUtils.replaceOne(/(\w+\[\w+\]=Math\.min\(\w+\+88,252\+\(3&\w+\)\)\)\}\}\(\))(\},this\.\w+=function\(\w+\)\{var \w+=\w+\.\w+;return)/g,
-                `$1,${aE}.il&&window.__fxTeamEdge&&window.__fxTeamEdge(${ad})$2`);
+                `$1,${aE}.il&&window.__fxTeamEdge&&window.__fxTeamEdge([${ad}.${hdr[3]},${ad}.${hdr[5]},${ad}.${hdr[6]}],[${ad}.${edge[1]},${ad}.${edge[2]},${ad}.${edge[3]}])$2`);
         });
 
         // Team pie chart: Crimson draws it (card, donut) at the bottom left, just above the exit button
@@ -189,6 +191,18 @@ export default (/** @type {ModUtils} */ modUtils) => {
         });
 
         // In-game messages (bottom right): Crimson shows them in its own box under the panel
+        tryHook("messageFields", () => {
+            const m = modUtils.matchOne(/\{\w+:\w+,(\w+):\w+,id:\w+,player:\w+,canvas:\w+,(\w+):\w+,/g);
+            modUtils.replace(/^/, `window.__fxMsgF={text:"${m[1]}",color:"${m[2]}"};`);
+        });
+        // positions of the game's own words in its text table (they shift whenever the game adds a line)
+        tryHook("words", () => {
+            const src = fs.readFileSync("./game/latest.js", "utf8"), at = src.indexOf('"{0} broke the non-aggression pact."');
+            const list = [...src.slice(src.lastIndexOf("[", at), src.indexOf("];", at)).matchAll(/"((?:[^"\\]|\\.)*)"/g)].map(x => x[1]);
+            const multi = list.indexOf("Multiplayer"), settings = list.indexOf("Settings");
+            if (at < 0 || multi < 0 || settings < 0) throw new Error("words not found");
+            modUtils.replace(/^/, `window.__fxWords={multi:${multi},settings:${settings}};`);
+        });
         tryHook("messages", () => modUtils.replaceOne(
             /(this\.\w+=function\(\)\{)(for\(var (\w+),(\w+)=(\w+)\(\),(\w+)=(\w+)\.length-1;0<=\6;\6--\)\3=\4-\(\6\+1\)\*(\w+),50===\7\[\6\]\.id\?)/g,
             "$1window.__fxMsgList=$7;if(window.__fxHideMsgs)return;$2"));

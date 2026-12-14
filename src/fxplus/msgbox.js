@@ -34,7 +34,9 @@ const HOLD = 4500, MAX = 7;
 const feed = new Map();           // key -> { k, t, c, first, last, el }
 let hoverEl = null, lastTop = -1, emptySince = 0;
 const keyOf = t => t.replace(/\d[\d.,kKmMbB   ]*/g, "#");
-const isHover = m => m.id === 50 || /^(Player: |Outside$|Water$|Mountains?(: |$)|Neutral Land(: |$)|Contest$)/.test(String(m.pb || "").trim());
+// the game's own field names for a message's text and colour (found at build time; they change with every update)
+const F = () => window.__fxMsgF || {};
+const isHover = m => m.id === 50 || /^(Player: |Outside$|Water$|Mountains?(: |$)|Neutral Land(: |$)|Contest$)/.test(String(m[F().text] || "").trim());
 const colorOk = c => c && !/^#?0{3,6}$|rgb\(0, ?0, ?0\)/.test(c) ? c : "";
 
 setInterval(() => {
@@ -55,13 +57,13 @@ setInterval(() => {
         const now = Date.now();
         let hoverText = "", hoverColor = "";
         for (const m of list) {
-            const t = shorten(m.pb);
+            const t = shorten(m[F().text]);
             if (!t) continue;
-            if (isHover(m)) { if (!hoverText) { hoverText = t; hoverColor = colorOk(m.aAg); } continue; }
+            if (isHover(m)) { if (!hoverText) { hoverText = t; hoverColor = colorOk(m[F().color]); } continue; }
             const k = keyOf(t);
             const e = feed.get(k);
-            if (e) { e.t = t; e.c = colorOk(m.aAg); e.last = now; }
-            else feed.set(k, { k, t, c: colorOk(m.aAg), first: now, last: now, el: null });
+            if (e) { e.t = t; e.c = colorOk(m[F().color]); e.last = now; }
+            else feed.set(k, { k, t, c: colorOk(m[F().color]), first: now, last: now, el: null });
         }
         // drop lines that are gone from the game and have had their time; keep at most MAX (oldest go first)
         const live = [...feed.values()].sort((a, b) => a.first - b.first);
