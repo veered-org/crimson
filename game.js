@@ -1,5 +1,5 @@
 window.__fxHooks = ["view", "pixels", "income", "baseRate", "attacks", "borders", "gfx", "noStoreLinks", "noWatermark", "hqBackground", "expand", "leaderboard", "hideLeaderboard", "teamColors", "pie", "attackBoxesY", "attackData", "attackBoxes",
-	"emojis", "targetSignal", "emojiPicker", "hideBalance", "hideStats", "messages", "peace", "pact", "stalemate", "peaceVotes", "hideBar"
+	"emojis", "targetSignal", "emojiPicker", "hideBalance", "hideStats", "messageFields", "words", "messages", "peace", "pact", "stalemate", "peaceVotes", "hideBar"
 ];
 window.__fxPeace = {
 	state: function() {
@@ -21,6 +21,14 @@ window.__fxPeace = {
 		}
 		return !1
 	}
+};
+window.__fxWords = {
+	multi: 412,
+	settings: 397
+};
+window.__fxMsgF = {
+	text: "pe",
+	color: "aBH"
 };
 window.__fxSendTarget = function(r, t) {
 	r = r.slice(0, 16);
@@ -7546,7 +7554,7 @@ function cc() {
 				var ev = aGf[aC],
 					m4 = bO.gC((aON[ev][3] + 1) * az.random(), az.value(100));
 				aOO[aC] = aOM[ev][0] + m4 * aON[ev][0], aOP[aC] = aOM[ev][1] + m4 * aON[ev][1], aOQ[aC] = aOM[ev][2] + m4 * aON[ev][2];
-				window.__fxTeamRGB && window.__fxTeamRGB(ev, m4, aC, ad)
+				window.__fxTeamRGB && window.__fxTeamRGB(ev, m4, aC, [ad.aOO, ad.aOP, ad.aOQ])
 			} else 0 === aE.data.colorsType ? aE.data.selectableColor ? (aOg(0, aE.l9), aOh(aE.l9, aE.fi)) : aOh(0, aE.fi) : aOg(0, aE.fi);
 		! function() {
 			var aC, fo, aOO = ad.aOO,
@@ -7573,7 +7581,7 @@ function cc() {
 						g5 = aOQ[aC];
 					688 <= eT + wo + g5 ? (aOV[aC] = eT - 88, aOW[aC] = wo - 88, aOX[aC] = g5 - 88) : (aOV[aC] = Math.min(eT + 88, 252 + (3 & eT)), aOW[aC] = Math.min(wo + 88, 252 + (3 & wo)), aOX[aC] = Math.min(g5 + 88, 252 + (3 & g5)))
 				}
-			}(), aE.il && window.__fxTeamEdge && window.__fxTeamEdge(ad)
+			}(), aE.il && window.__fxTeamEdge && window.__fxTeamEdge([ad.aOO, ad.aOP, ad.aOQ], [ad.aOS, ad.aOT, ad.aOU])
 	}, this.aCm = function(player) {
 		var h = bR.gK;
 		return h[0] = this.aOO[player], h[1] = this.aOP[player], h[2] = this.aOQ[player], h
