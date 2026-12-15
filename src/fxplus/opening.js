@@ -26,6 +26,20 @@ const PLAN = [[0, 10, 30], [10, 20, 32], [20, 40, 32], [40, 45, 24], [45, 50, 12
 const FIRST = 3, PUSH = 999, EARLY_HIT = 15, ATTACK_FROM = 25;
 const regrowAt = t => t < 30 ? 2.0 : t < 40 ? 1.3 : 1.15;
 const maxGapAt = t => t < 30 ? 5 : 2.5;
+// How far along the wait for the next send is (0-1), from the same rules that fire the cue: troops regrown to the target,
+// or the longest gap, whichever comes first. So it reaches 100% exactly when the cue says go.
+function waitProgress(t, lastAt, bal, after) {
+    const reg = regrowAt(t), grown = (bal / after - 1) / (reg - 1);
+    let goAt = lastAt + maxGapAt(t);
+    if (goAt > 30 && t < 30) goAt = Math.max(30, lastAt + maxGapAt(30));                        // the gap gets shorter at 30 s
+    for (const s of [30, 40]) if (t < s && bal >= after * regrowAt(s)) goAt = Math.min(goAt, s);  // and the regrowth target lower
+    goAt = Math.min(goAt, 50);                                                                  // from 50 s on every moment is go
+    const timed = (t - lastAt) / Math.max(0.1, goAt - lastAt);
+    let p = Math.max(grown, timed);
+    p = Math.min(p, (t - lastAt) / 0.8);                                                        // never within 0.8 s of the last send
+    if (t < 10) p = Math.min(p, (t - lastAt) / Math.max(0.1, 10 - lastAt));                     // one send before 10 s
+    return Math.max(0, Math.min(1, p));
+}
 
 document.head.appendChild(Object.assign(document.createElement("style"), { textContent: `
 @keyframes pc-cue{0%,100%{box-shadow:0 0 0 0 rgba(80,220,130,0);background:rgba(40,160,90,.3)}50%{box-shadow:0 0 16px 4px rgba(80,220,130,.9);background:rgba(60,200,110,.7)}}
@@ -88,7 +102,8 @@ setInterval(() => {
         // attack % for this step
         const i = PLAN.findIndex(([a, b]) => t >= a && t < b);
         // out of empty land before 45 s with someone to hit: attack at 15% instead of the land-grab size
-        const hitNow = t >= ATTACK_FROM && t < 45 && G.bestTarget != null && (!G.expand || G.preferAttack);
+        const target = G.bestTarget != null || !!G.boat;
+        const hitNow = t >= ATTACK_FROM && t < 45 && target && (!G.expand || G.preferAttack);
         if ((i >= 0 && i !== phase) || hitNow !== hitMode) {
             phase = i; hitMode = hitNow;
             kf()?.setAbsolute?.((hitNow ? EARLY_HIT : PLAN[i][2]) / 100);
@@ -107,7 +122,7 @@ setInterval(() => {
         else if (t < 50) due = regrown && t - lastAt >= 0.8;                     // send again once troops have regrown
         else due = true;                                                         // 50–60 s: keep sending
         // no empty land left next to you after the land grab: nothing to cue (the target box shows who to attack)
-        due = due && !!(G.expand || (t >= ATTACK_FROM && G.bestTarget != null));
+        due = due && !!(G.expand || (t >= ATTACK_FROM && target));
         // your last expansion still has troops out: those earn no interest, so wait until it's nearly spent
         const pctNow = (i >= 0 ? PLAN[i][2] : 10) / 100, out = C.expandingTroops(me);
         const room = (G.emptyLand?.nextToMe || 0) * C.NEUTRAL_COST;          // troops it takes to fill the empty land next to you
@@ -115,29 +130,32 @@ setInterval(() => {
         if (busy && !push) due = false;
 
         // big prompt
-        const key = (prefs.expandKey || "E").toUpperCase(), pctCue = hitMode ? EARLY_HIT : i >= 0 ? PLAN[i][2] : 10, what = G.expand && !G.preferAttack ? "expand" : `attack ${C.nameOf(G.bestTarget)}${C.isBot(G.bestTarget) ? " (bot)" : ""}`;
+        const key = (prefs.expandKey || "E").toUpperCase(), pctCue = hitMode ? EARLY_HIT : i >= 0 ? PLAN[i][2] : 10, mv = tracker.nextMove(), what = G.expand && !G.preferAttack ? "expand" : mv.kind === "boat" ? `boat to ${mv.boat.name}` : G.bestTarget == null ? "attack" : `attack ${C.nameOf(G.bestTarget)}${C.isBot(G.bestTarget) ? " (bot)" : ""}`;
         if (open) showAllIn(open);
         else if (due) showCue("go", `PRESS ${key}`, `${what} · ${pctCue}%`, null);
-        else if (!G.expand && !(t >= ATTACK_FROM && G.bestTarget != null)) showCue(null);
+        else if (!G.expand && !(t >= ATTACK_FROM && target)) showCue(null);
         else if (lastAt < 0) showCue("wait", "WAIT", `first send in ${Math.max(0, FIRST - t).toFixed(1)} s`, t / FIRST);
         else if (t < 10) showCue("wait", "WAIT", `next send in ${Math.max(0, 10 - t).toFixed(1)} s`, (t - lastAt) / Math.max(0.1, 10 - lastAt));
         else if (busy) showCue("wait", "WAIT", `still expanding · ${C.fmt(out)} out`, null);
-        else if (after > 0) showCue("wait", "WAIT", `troops growing`, Math.max((bal / after - 1) / (REGROW - 1), (t - lastAt) / MAXGAP));
+        else if (after > 0) showCue("wait", "WAIT", `troops growing`, waitProgress(t, lastAt, bal, after));
         else showCue("wait", "WAIT", "", null);
         if (!el) return;
         if (due) {
-            const key = (prefs.expandKey || "").toUpperCase(), pct = hitMode ? EARLY_HIT : i >= 0 ? PLAN[i][2] : 8;
-            const txt = `${key ? key + ": " : ""}${push ? "finishing push" : G.expand && !G.preferAttack ? "expand" : "attack"} now · ${pct}%`;
+            const key = (prefs.expandKey || "").toUpperCase(), pct = pctCue;
+            const txt = `${key ? key + ": " : ""}${push ? "finishing push" : G.expand && !G.preferAttack ? "expand" : mv.kind === "boat" ? "boat" : "attack"} now · ${pct}%`;
             if (!el.dataset.cue) { el.dataset.cue = txt; window.__crimsonSfx?.("ping"); }
             el.dataset.cue = txt;
             delete el.dataset.cuewait;
         } else {
             delete el.dataset.cue;
-            // between sends (10–50 s): how far your troops have regrown toward the next send
+            // between sends (up to 50 s): how close the next send is
             if (busy) el.dataset.cuewait = `Expanding… ${C.fmt(out)} still out`;
-            else if (t >= 10 && t < 50 && lastAt >= 0 && after > 0 && G.expand) el.dataset.cuewait = `Next send: ${Math.max(0, Math.min(99, Math.round(100 * (bal / after - 1) / (REGROW - 1))))}%`;
+            else if (lastAt < 0 && t < FIRST && G.expand) el.dataset.cuewait = `First send in ${(FIRST - t).toFixed(1)} s`;
+            else if (t < 50 && lastAt >= 0 && after > 0 && G.expand) el.dataset.cuewait = `Next send: ${Math.min(99, Math.floor(100 * waitProgress(t, lastAt, bal, after)))}%`;
             else delete el.dataset.cuewait;
         }
+        // write it now rather than at the panel's next update, so the box and the big prompt never disagree
+        if (!el.dataset.flash) { const c = el.dataset.cue || el.dataset.cuewait; if (c) { el.className = "xp " + (el.dataset.cue ? "go" : "wait"); el.textContent = c; } }
     } catch (e) { console.error("[crimson opening]", e); }
 }, 100);
 

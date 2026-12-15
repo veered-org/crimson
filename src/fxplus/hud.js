@@ -227,11 +227,15 @@ function updateHud() {
     else if (el.dataset.cuewait) { el.className = "xp wait"; el.textContent = el.dataset.cuewait; }
     else if (G.slowDown) { el.className = "xp wait"; el.textContent = "Slow down: let troops build"; }
     else if (G.thin) { el.className = "xp warn"; el.textContent = "Too thin: let troops build"; }
-    else if (!ex) { const ok = bt != null && C.alive(bt); el.className = "xp " + (ok ? "go" : "info"); el.textContent = ok && key ? `${key} to attack target` : "No empty land"; }
+    else if (!ex) {
+        const m = tracker.nextMove(), k = key ? key + " to " : "";
+        el.className = "xp " + (m.kind === "attack" || m.kind === "boat" ? "go" : m.kind === "wait" ? "wait" : "info");
+        el.textContent = m.kind === "boat" ? `${k}boat to ${m.boat.name}` : m.kind === "attack" ? `${k}attack target` : m.kind === "wait" ? (m.boat ? "Boat: 30% or less" : "Attacking…") : "No empty land";
+    }
     else if (ex.now && C.expandingTroops(C.me()) > 0 && C.expandingTroops(C.me()) >= (G.emptyLand?.nextToMe || 0) * C.NEUTRAL_COST) { el.className = "xp wait"; el.textContent = `Expanding… ${C.fmt(C.expandingTroops(C.me()))} still out`; }
     else if (ex.now && G.preferAttack && bt != null) { el.className = "xp go"; el.textContent = `${key ? key + " to attack " : "Attack "}${C.nameOf(bt)}`; }
     else if (ex.now) { el.className = "xp go"; el.textContent = key ? `${key} to expand now` : "Expand now"; }
-    else { el.className = "xp wait"; el.textContent = `Expand in ${isFinite(ex.wait) ? C.fmtTime(Math.min(ex.wait, 0.5 * ex.wait + 5)) : "a bit"}`; }
+    else { el.className = "xp wait"; el.textContent = `Expand in ${isFinite(ex.wait) ? C.fmtTime(ex.wait) : "a bit"}`; }
 }
 
 tracker.onUpdate(ev => {

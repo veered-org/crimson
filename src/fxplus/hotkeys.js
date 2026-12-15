@@ -1,4 +1,5 @@
-// Crimson hotkey (default E): expand into empty land; with no empty land next to you, attack the best target instead.
+// Crimson hotkey (default E): expand into empty land; with no empty land next to you, attack the best target, or send a
+// boat when that is the better move (usually at a bot). A bot you are already attacking is skipped.
 // It never changes your attack %. B is left to the game (boat).
 import * as C from "./core.js";
 import tracker from "./tracker.js";
@@ -59,7 +60,9 @@ export const expandOnPayout = () => onBestTick(expandNow, "Expanding on next pay
 function attackNow() {
     const G = tracker.current(), t = G?.bestTarget;
     if (t == null || !window.__fxAttack || !C.inGame() || C.isReplay() || !C.alive(C.me()) || !C.alive(t)) return false;
+    if (C.isBot(t) && tracker.alreadyHitting(t)) return false;
     window.__fxAttack(t);
+    tracker.noteSent(t);
     flash(`Attacking ${C.nameOf(t)}`, true);
     return true;
 }
@@ -70,16 +73,26 @@ export function attackBestTarget() {
     onBestTick(attackNow, "Attacking on next payout…");
     return true;
 }
-// the expand key: always expand first; nothing to expand into → attack the best target
+function boatNow(b) {
+    if (!b || !window.__fxBoat || !C.inGame() || C.isReplay() || C.isSpawnPhase() || !C.alive(C.me()) || !window.__fxBoat(b.px)) return false;
+    tracker.noteSent("boat" + (b.p < 0 ? C.maxPlayers() : b.p));
+    flash(`Boat to ${b.name}`, true);
+    return true;
+}
+// the expand key: expand first; nothing to expand into → attack the best target, or a boat (tracker.nextMove decides,
+// and the panel shows the same choice)
+const WAIT_TEXT = { expand: "Expanding on next payout…", attack: "Attacking on next payout…", boat: "Boat on next payout…" };
 export function expandOrAttack() {
-    const G = tracker.current();
-    // no real room left (crumbs only) and a target to hit: attack instead of expanding into crumbs
-    const attackFirst = G && (!G.expand || G.preferAttack) && G.bestTarget != null;
-    onBestTick(() => {
-        if (attackFirst && attackNow()) return;
-        if (expandNow(true)) return;
-        if (!attackNow()) flash("No empty land, no target", false);
-    }, G?.expand ? "Expanding on next payout…" : "Attacking on next payout…");
+    const now = tracker.nextMove();
+    const act = () => {
+        const m = tracker.nextMove();                                  // chosen again at the moment it goes out
+        if (m.kind === "boat" && boatNow(m.boat)) return;
+        if (m.kind === "attack" && attackNow()) return;
+        if (m.kind !== "wait" && expandNow(true)) return;
+        if (m.kind !== "wait" && attackNow()) return;
+        flash(m.kind !== "wait" ? "No empty land, no target" : m.boat ? `Boat to ${m.boat.name}: lower to 30% first` : "Already attacking", false);
+    };
+    if (WAIT_TEXT[now.kind]) onBestTick(act, WAIT_TEXT[now.kind]); else act();
 }
 window.__crimsonAttackBest = attackBestTarget;
 

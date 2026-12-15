@@ -53,8 +53,8 @@ function newGame() {
         myLastAttackAt: -1e9, myDeathAt: null,
         feed: [], alerts: [], alertCooldown: new Map(),
         recs: [], neighbors: [], emptyLand: null, timer: null,
-        coach: { idleCap: 0, idleSpans: [], unusedLand: 0, losses: [], overcommits: [], joint: [], safeIdle: 0, safeAt: -1, giveTo: "" },
-        hits: [], jointUntil: -1,
+        coach: { idleCap: 0, idleSpans: [], unusedLand: 0, losses: [], overcommits: [], oversends: [], bigBoats: [], badBoats: [], joint: [], safeIdle: 0, safeAt: -1, giveTo: "" },
+        hits: [], jointUntil: -1, myBoats: [], sentTo: new Map(), boat: null,
         spawnSeen: false,
         firstAttackAt: new Float64Array(n).fill(-1), opening: null,
         log: [],                   // every attack: [t*10, attacker, target (-1 = empty land), troops, % of their troops, % of their cap]
@@ -85,6 +85,9 @@ function onAttack(attacker, troops, target) {
     if (attacker >= G.n) return;
     G.attacksBy[attacker]++;
     if (target < G.n) { G.lastAttacker[target] = attacker; G.lastAttackAt[target] = t; }
+    const byBoat = attacker === me && G.landing;
+    if (byBoat) G.landing = false;
+    if (attacker === me && !byBoat && target < G.n && !C.allied(target, me) && !G.replay) setTimeout(checkOversend, 300, G, troops, target, C.balances()?.[target] || 0);
     if (attacker === me) { G.myLastAttackAt = t; if (target < G.n) (G.myHitAt ||= {})[target] = t; }
     // you just attacked a much stronger player
     if (attacker === me && target < G.n && !C.allied(target, me) && !G.replay && t >= 40) {
@@ -130,6 +133,159 @@ function onAttack(attacker, troops, target) {
     }
     if (troops >= 5000 || target === me || attacker === me)
         pushFeed("attack", neutral ? `${G.names[attacker]} → empty land (${C.fmt(troops)})` : `${G.names[attacker]} → ${G.names[target] ?? "?"} (${C.fmt(troops)})`, { a: attacker, b: neutral ? -1 : target });
+}
+
+/* ---------- boats, and sends that were bigger than needed ---------- */
+const attackPct = () => window.__fx?.keybindFunctions?.getAbsolute?.() || 0;
+const strongestNear = except => (G.neighbors || []).reduce((m, n) => !n.ally && n.p !== except && n.border >= 3 && !C.pact(n.p) && (!m || n.bal > m.bal) ? n : m, null);
+
+// Runs a moment after one of your land sends: 40%+ of your troops, and either home was left open or the target needed far less.
+// Not counted: joining a teammate, answering an all-in, and the land-grab minute.
+function checkOversend(game, troops, target, theirs) {
+    if (game !== G || !C.inGame()) return;
+    const t = nowSec(), me = C.me(), left = C.balances()?.[me] || 0, pct = Math.round(100 * troops / Math.max(1, troops + left));
+    if (t < OPENING_SEC || pct < 40 || t < G.jointUntil || (G.allIn?.p === target && t < G.allIn.until + 3)) return;
+    const list = G.coach.oversends, last = list[list.length - 1], near = strongestNear(target);
+    if (last && t - last.t < 15) return;
+    const open = near && left < 0.5 * near.bal, over = theirs > 0 && troops > 3 * theirs;
+    if (open || over) list.push({ t, pct, troops, left, who: G.names[target], theirs, near: open ? near.name : null, nearBal: open ? near.bal : 0 });
+}
+
+// called from the patched game: a boat leaves (target = who holds the landing spot; G.n or more = empty land, -1 = none)
+function onBoat(player, troops, target) {
+    try {
+        if (!G || player !== C.me() || !C.inGame() || G.replay) return;
+        const t = nowSec(), left = C.balances()?.[player] || 0, pct = Math.round(100 * troops / Math.max(1, troops + left));
+        G.myBoats.push({ t, target, troops, landed: false });
+        if (target >= 0 && target < G.n && C.allied(target, player)) return;      // troops for a teammate
+        const near = strongestNear(-1), foe = target >= 0 && target < G.n, name = foe ? G.names[target] : "empty land";
+        const r = foe ? (C.balances()[target] || 0) / Math.max(1, left + troops) : 0;
+        // with nobody next door there is less to guard, so a bigger boat is fine
+        const big = pct >= (near ? 30 : 60);
+        if (big) G.coach.bigBoats.push({ t, pct, troops, left, name });
+        if (r >= 1.3) alert("hitstrong:" + target, "high", `Boat warning: ${name} is ${r.toFixed(1)}× stronger`, 30);
+        else if (big) alert("bigboat", "mid", `Big boat: ${pct}% of your troops, ${C.fmt(left)} left at home`, 20);
+    } catch (e) { console.error("[fxplus boat]", e); }
+}
+
+// your land within r px of a map pixel
+function mineAround(px, r) {
+    const d = C.pixels(), v = C.view(), me = C.me();
+    if (!d || !v) return 0;
+    const x0 = px % v.w, y0 = (px / v.w) | 0;
+    let n = 0;
+    for (let y = Math.max(0, y0 - r); y <= Math.min(v.h - 1, y0 + r); y++) for (let x = Math.max(0, x0 - r); x <= Math.min(v.w - 1, x0 + r); x++) {
+        const q = (y * v.w + x) * 4;
+        if (C.isOwned(d, q) && C.ownerOf(d, q) === me) n++;
+    }
+    return n;
+}
+// a boat lands and starts its attack: 20 s later, see how much land it holds there
+function onBoatLand(player, troops, target, px) {
+    try {
+        if (!G || player !== C.me() || !C.inGame() || G.replay) return;
+        const b = G.myBoats.find(x => !x.landed && x.target === target) || G.myBoats.find(x => !x.landed);
+        if (b) b.landed = true;
+        G.landing = true;                                                         // the attack event that follows is this boat, not a land send
+        const game = G, t = nowSec(), foe = target < G.n, bal = C.balances(), land = C.lands();
+        const den = foe ? bal[target] / Math.max(1, land[target]) : 0, ratio = foe ? bal[target] / Math.max(1, bal[player] + troops) : 0;
+        const r = Math.max(12, Math.min(60, Math.round(Math.sqrt(troops / 2) / 1.5) + 8)), before = mineAround(px, r);
+        const expected = Math.min(troops / (2 + den), 0.5 * (2 * r + 1) ** 2);
+        setTimeout(() => {
+            if (game !== G || !C.inGame() || !C.alive(player)) return;
+            const gained = Math.max(0, mineAround(px, r) - before);
+            if (troops >= 200 && gained < 0.15 * expected) G.coach.badBoats.push({ t, troops, gained, ratio, name: foe ? G.names[target] : "empty land" });
+        }, 20000);
+    } catch (e) { console.error("[fxplus boat]", e); }
+}
+
+// Water around your coast, out to what a boat covers in about 14 s: the nearest landing spot of every player and every
+// piece of empty land you don't touch. Then the best one for E: usually a weak bot.
+const BOAT_SECS = 14, BOAT_PX = 130;
+let seaSeen = null, seaQ = null, seaDist = null;
+function scanShores(me) {
+    const d = C.pixels(), v = C.view(), coast = window.__fxCoast?.(me);
+    if (!d || !v || !coast?.length) return null;
+    const N = v.w * v.h, off = [-v.w, 1, v.w, -1], found = new Map();
+    if (seaSeen?.length !== N) { seaSeen = new Uint8Array(N); seaQ = new Int32Array(N); seaDist = new Uint8Array(N); } else seaSeen.fill(0);
+    let head = 0, tail = 0;
+    for (let i = 0; i < coast.length; i++) for (const o of off) {
+        const q = (coast[i] >> 2) + o;
+        if (q >= 0 && q < N && !seaSeen[q] && C.isWater(d, q * 4)) { seaSeen[q] = 1; seaDist[q] = 1; seaQ[tail++] = q; }
+    }
+    const el = G.emptyLand;
+    while (head < tail) {
+        const c = seaQ[head++], s = seaDist[c];
+        for (const o of off) {
+            const q = c + o, f = q * 4;
+            if (q < 0 || q >= N) continue;
+            if (C.isWater(d, f)) { if (s < BOAT_PX && !seaSeen[q]) { seaSeen[q] = 1; seaDist[q] = s + 1; seaQ[tail++] = q; } continue; }
+            let key = null;
+            if (C.isOwned(d, f)) { const p = C.ownerOf(d, f); if (p !== me) key = p; }
+            else if (C.isNeutral(d, f) && el) { const id = el.cell[((q / v.w / el.k) | 0) * el.gw + (((q % v.w) / el.k) | 0)]; if (id > 0) key = "e" + id; }
+            if (key !== null && !found.has(key)) found.set(key, { px: q, steps: s });
+        }
+    }
+    return found;
+}
+let shoreAt = 0;
+function findBoat(me, bal, land) {
+    if (C.isZombie() || G.replay || nowSec() < 10 || !window.__fxBoat || !window.__fxCanBoat?.(me)) { G.boat = null; return; }
+    const now = performance.now();
+    if (now - shoreAt < 2500 && G.boat && boatOk(G.boat)) return;
+    if (now - shoreAt < 2500 && !G.boat) return;
+    shoreAt = now;
+    G.boat = null;
+    const found = scanShores(me);
+    if (!found) return;
+    const lands = C.lands(), bals = C.balances(), myDen = bal / Math.max(1, land), t = Math.max(60, 0.1 * bal);
+    const pxPerSec = (250000 + Math.min(20 * t, 300000) + Math.min(t / 8, 50000)) / 65535 / 16 * tps;   // the game's boat speed
+    let best = null;
+    for (const [key, f] of found) {
+        const eta = 0.85 * f.steps / pxPerSec;                                    // steps go square by square, boats cut corners
+        if (eta > BOAT_SECS) continue;
+        let c;
+        if (typeof key === "string") {
+            const comp = G.emptyLand.comps.find(x => "e" + x.id === key);
+            if (!comp || comp.touchesMe || comp.px < Math.max(300, 0.05 * land)) continue;
+            c = { p: -1, name: "empty land", den: C.NEUTRAL_COST, size: comp.px, rank: 1 };
+        } else {
+            const den = bals[key] / Math.max(1, lands[key]), bot = C.isBot(key);
+            if (C.allied(key, me) || C.pact(key) || G.neighbors.some(n => n.p === key && n.border >= 3)) continue;
+            if (lands[key] < Math.max(150, 0.03 * land) || bals[key] > (bot ? 0.5 : 0.3) * bal || (!bot && den > 0.5 * myDen)) continue;
+            c = { p: key, name: G.names[key], den, size: lands[key], rank: bot ? 1 : 0.4 };
+        }
+        Object.assign(c, { px: f.px, eta });
+        c.score = c.rank * Math.sqrt(Math.min(c.size, land)) / ((1 + c.den) * (1 + eta / 8));
+        if (boatOk(c) && (!best || c.score > best.score)) best = c;
+    }
+    G.boat = best;
+}
+// still held by the same owner, and nothing of yours on the way there already
+function boatOk(b) {
+    const d = C.pixels(), f = b.px * 4, me = C.me();
+    if (b.p < 0 ? !C.isNeutral(d, f) : !(C.isOwned(d, f) && C.ownerOf(d, f) === b.p)) return false;
+    const t = nowSec(), key = b.p < 0 ? G.n : b.p;
+    if (G.myBoats.some(x => !x.landed && t - x.t < 40 && (x.target >= G.n ? G.n : x.target) === key)) return false;
+    return !(b.p >= 0 && alreadyHitting(b.p)) && t - (G.sentTo.get("boat" + key) ?? -9) > 2;
+}
+/** you already have an attack on p (or just ordered one: the game takes a moment to start it) */
+function alreadyHitting(p) { return nowSec() - (G.sentTo.get(p) ?? -9) < 1.5 || C.attackingWith(C.me(), p) > 0; }
+const noteSent = key => G?.sentTo.set(key, nowSec());
+
+/** what the expand / attack key would do right now: { kind: "expand" | "attack" | "boat" | "wait" | "none", p, boat } */
+function nextMove() {
+    if (!G) return { kind: "none" };
+    const busy = p => p != null && C.isBot(p) && alreadyHitting(p);
+    if (busy(G.bestTarget)) buildRecommendations();                              // that bot is taken care of: pick again now
+    const me = C.me(), bals = C.balances(), lands = C.lands(), t = G.bestTarget != null && C.alive(G.bestTarget) && !busy(G.bestTarget) ? G.bestTarget : null;
+    if (G.expand && !(t != null && G.preferAttack)) return { kind: "expand" };
+    const joining = G.joinTarget?.p === t && nowSec() < G.joinTarget.until;
+    const boat = G.boat && boatOk(G.boat) ? G.boat : null, tooBig = attackPct() > 0.305 && !!strongestNear(-1);
+    const better = t == null || (!G.preferAttack && !joining && !C.isBot(t) && (bals[t] > 0.8 * bals[me] || bals[t] / lands[t] > 2 * (1 + (boat?.den ?? 0))));
+    if (boat && better && !tooBig) return { kind: "boat", boat };
+    if (t != null) return { kind: "attack", p: t };
+    return G.botsBusy || boat ? { kind: "wait", boat } : { kind: "none" };
 }
 
 // An enemy player next to you just sent nearly everything: their land is open for a few seconds (12-14: in 44 games,
@@ -228,8 +384,8 @@ function analyzeEmptyLand(me) {
 //  - land income (your land in troops) on ticks ending in 99, after the interest.
 // Exact to the tick, so it counts down 1 per tick instead of jumping by 10s.
 const gdiv = (a, b) => Math.floor((a + 0.5) / b);
-function ticksToCap(p) {
-    const bal0 = C.balances()[p], land = C.lands()[p], soft = C.softCap(p), now = C.tick(), rateNow = C.interestRate(p);
+function ticksToCap(p, frac = 1) {
+    const bal0 = C.balances()[p], land = C.lands()[p], soft = C.softCap(p) * frac, now = C.tick(), rateNow = C.interestRate(p);
     if (bal0 >= soft) return 0;
     const boost = T => T < 1920 ? gdiv(100 * (13440 - 6 * T), 1920) : 0;
     let base = window.__fxBase?.(p);
@@ -244,7 +400,7 @@ function ticksToCap(p) {
     }
     return Infinity;
 }
-function secondsToCap(p) { return ticksToCap(p) / tps; }
+function secondsToCap(p, frac) { return ticksToCap(p, frac) / tps; }
 
 // best teammate to send troops to (re-checked every 3 s; border scans only for the 6 biggest teammates)
 let mateCache = { t: -1e9, v: null };
@@ -335,6 +491,7 @@ function alliances(me, bal, land, nb) {
     for (const q of [...seen]) if (!asks.at.includes(q)) seen.delete(q);
 }
 
+const EXPAND_FILL = 0.5;      // expand from this share of peak troops on
 function buildRecommendations() {
     const me = C.me(), bal = C.balances()[me], land = C.lands()[me];
     const soft = C.softCap(me), hard = C.hardCap(me), rate = C.interestRate(me);
@@ -343,7 +500,9 @@ function buildRecommendations() {
     G.bestTargetPct = null;
     const nb = G.neighbors;
     const hostile = nb.filter(n => !n.ally);
-    const targets = hostile.filter(n => !C.pact(n.p));   // never suggest attacking a pact partner
+    const foes = hostile.filter(n => !C.pact(n.p));      // never suggest attacking a pact partner
+    const targets = foes.filter(n => !(C.isBot(n.p) && alreadyHitting(n.p)));   // one attack per bot: a second one adds nothing
+    G.botsBusy = targets.length < foes.length;
     const biggestThreat = hostile.reduce((m, n) => Math.max(m, C.pact(n.p) ? 0.3 * n.bal : n.bal), 0);   // a pact partner can still break it, but rarely does
     const reserve = Math.min(bal * 0.6, biggestThreat * 0.5);
     const spare = Math.max(0, bal - reserve);
@@ -365,12 +524,13 @@ function buildRecommendations() {
         if (fill >= 0.95 || rate < 150) {
             G.expand = { now: true, pct, px: nextToMe, cost };
             recs.push({ level: "go", text: `Expand now: send ~${pct}% at the empty land (${C.fmt(nextToMe)} px next to you, about ${C.fmt(cost)} troops)` });
-        } else if (fill >= 0.5) {
+        } else if (fill >= EXPAND_FILL) {
             G.expand = { now: true, pct, px: nextToMe, cost };
             recs.push({ level: "go", text: `Good time to expand: ~${pct}% at the empty land (${C.fmt(nextToMe)} px). Land raises your cap and income.` });
         } else {
-            G.expand = { now: false, wait: t2cap, px: nextToMe, cost };
-            recs.push({ level: "wait", text: `Let troops grow ${isFinite(t2cap) ? C.fmtTime(Math.min(t2cap, 0.5 * t2cap + 5)) : "a bit"}, then expand into the ${C.fmt(nextToMe)} px of empty land` });
+            const wait = secondsToCap(me, EXPAND_FILL);            // the same point the line above turns to "expand now"
+            G.expand = { now: false, wait, px: nextToMe, cost };
+            recs.push({ level: "wait", text: `Let troops grow ${isFinite(wait) ? C.fmtTime(wait) : "a bit"}, then expand into the ${C.fmt(nextToMe)} px of empty land` });
         }
     } else if (el && el.total > 0) {
         recs.push({ level: "info", text: `No empty land touches you. ${C.fmt(el.total)} px of empty land is left on the map.` });
@@ -408,7 +568,8 @@ function buildRecommendations() {
 
     // always mark a best target among hostile neighbours (weak, long shared border)
     if (G.bestTarget == null && targets.length) {
-        const ranked = targets.filter(n => n.border >= 3).map(n => ({ n, sc: n.border / (1 + n.den) * (n.bal < bal ? 2 : 0.5) })).sort((a, b) => b.sc - a.sc);
+        // while a bot is being taken, don't move E on to someone stronger
+        const ranked = targets.filter(n => n.border >= 3 && (!G.botsBusy || n.bal < 0.8 * bal)).map(n => ({ n, sc: n.border / (1 + n.den) * (n.bal < bal ? 2 : 0.5) })).sort((a, b) => b.sc - a.sc);
         if (ranked[0]) G.bestTarget = ranked[0].n.p;
     }
 
@@ -430,8 +591,12 @@ function buildRecommendations() {
     const open = allInNow();
     if (open && targets.some(n => n.p === open.p)) { G.bestTarget = open.p; G.preferAttack = true; }
 
+    // nothing to expand into: is a boat worth it?
+    if (!G.expand) findBoat(me, bal, land); else G.boat = null;
+    if (G.boat) recs.push({ level: "info", text: `Boat option: ${G.boat.name}${G.boat.p >= 0 ? ` (${G.boat.den.toFixed(1)} troops/px)` : ""}, about ${Math.max(1, Math.round(G.boat.eta))} s away.` });
+
     // defense reminder
-    const danger = targets.filter(n => n.bal > bal * 1.2 && n.border > 0).sort((a, b) => b.bal - a.bal)[0];
+    const danger = foes.filter(n => n.bal > bal * 1.2 && n.border > 0).sort((a, b) => b.bal - a.bal)[0];
     if (danger) recs.push({ level: "warn", text: `Keep about ${C.fmt(reserve)} back: ${danger.name} has ${(danger.bal / Math.max(bal, 1)).toFixed(1)}× your troops on your border` });
 
     // 12-10 (your games): big + thin right after the opening is what got you eliminated, not the opening itself.
@@ -459,7 +624,7 @@ function buildRecommendations() {
             alert("thin", "high", msg, 45);
         }
         // strong neighbours: leave them alone, hit the weaker ones
-        for (const n of targets) {
+        for (const n of foes) {
             if (n.border < 3 || n.bal < bal * 1.5) continue;
             const offer = C.pactState(n.p) === "offer";
             alert("strong:" + n.p, "high", `Strong neighbor: ${n.name} has ${(n.bal / Math.max(bal, 1)).toFixed(1)}× your troops.${C.isTeamGame() ? "" : offer ? " They offered a pact: accepting secures that border." : " A pact would secure that border."}`, 120);
@@ -730,7 +895,11 @@ function finishGame(reason) {
     if (c.safeIdle >= 15) notes.push({ level: "warn", t: c.safeAt, text: `Could improve by sending spare troops to a teammate who is under attack or attacking${c.giveTo ? " (like " + c.giveTo + ")" : ""}: there were no enemies next door and 70%+ troops for ${C.fmtTime(c.safeIdle)} (first at ${C.fmtTime(c.safeAt)}).` });
     if (c.unusedLand >= 8) notes.push({ level: "warn", text: `Could improve by expanding sooner: empty land next door stayed unclaimed for ${C.fmtTime(c.unusedLand)} while troops were spare (it costs only ${C.NEUTRAL_COST} troops per px).` });
     c.losses.forEach(l => notes.push({ level: "high", t: l.t, text: `${C.fmtTime(l.t)}: lost ${Math.round(l.pct * 100)}% of the land (${C.fmt(l.lost)} px) to ${l.by}.` }));
-    c.overcommits.forEach(o => notes.push({ level: "mid", t: o.t, text: `${C.fmtTime(o.t)}: could improve by keeping a bigger reserve; an attack left ${C.fmt(o.left)} troops at home while ${o.who} had ${C.fmt(o.theirs)} next door.` }));
+    const some = (list, n = 4) => list.length <= n ? list : list.slice().sort((a, b) => b.troops - a.troops).slice(0, n).sort((a, b) => a.t - b.t);
+    some(c.oversends).forEach(o => notes.push({ level: "mid", t: o.t, text: `${C.fmtTime(o.t)}: could improve by sending fewer troops: ${o.pct}% (${C.fmt(o.troops)}) went at ${o.who}${o.near ? `, leaving ${C.fmt(o.left)} at home next to ${o.near} with ${C.fmt(o.nearBal)}` : `, who had ${C.fmt(o.theirs)}`}.` }));
+    some(c.bigBoats).forEach(o => notes.push({ level: "warn", t: o.t, text: `${C.fmtTime(o.t)}: could improve with a smaller boat: it carried ${o.pct}% of the troops (${C.fmt(o.troops)}) to ${o.name}, leaving ${C.fmt(o.left)} at home while it sailed.` }));
+    some(c.badBoats).forEach(o => notes.push({ level: "warn", t: o.t, text: `${C.fmtTime(o.t)}: could improve by landing somewhere else: a boat of ${C.fmt(o.troops)} at ${o.name}${o.ratio >= 1.3 ? ` (${o.ratio.toFixed(1)}× stronger)` : ""} held only ${C.fmt(o.gained)} px there 20 s later.` }));
+    c.overcommits.filter(o => ![...c.oversends, ...c.bigBoats].some(x => Math.abs(x.t - o.t) < 8)).forEach(o => notes.push({ level: "mid", t: o.t, text: `${C.fmtTime(o.t)}: could improve by keeping a bigger reserve; an attack left ${C.fmt(o.left)} troops at home while ${o.who} had ${C.fmt(o.theirs)} next door.` }));
     if (!notes.length) notes.push({ level: "go", text: "No major mistakes found: troops kept working and land held." });
     notes.unshift(...openingNotes(G.opening, feats));
     if (c.joint.length) {
@@ -838,5 +1007,5 @@ setInterval(() => {
     } catch (e) { console.error("[fxplus]", e); }
 }, 250);
 
-export const tracker = { onAttack, allInNow, onUpdate, current, history, lastGameReport, spawnMemory, tps: () => tps };
+export const tracker = { onAttack, onBoat, onBoatLand, nextMove, alreadyHitting: p => !!G && alreadyHitting(p), noteSent, allInNow, onUpdate, current, history, lastGameReport, spawnMemory, tps: () => tps };
 export default tracker;

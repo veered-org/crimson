@@ -39,6 +39,15 @@ export const expandingTroops = p => {
         return s;
     } catch { return 0; }
 };
+/** troops p has in a land attack on t right now (0 = not attacking them) */
+export const attackingWith = (p, t) => {
+    try {
+        const d = window.__fxAtkData, n = d?.count(p) || 0;
+        let s = 0;
+        for (let i = 0; i < n; i++) if (d.target(p, i) === t) s += Math.max(1, d.troops(p, i));
+        return s;
+    } catch { return 0; }
+};
 /** the game's own check: is there empty land p can expand into right now? (null if unknown) */
 export const canExpand = p => { try { return window.__fxCanExpand ? !!window.__fxCanExpand(p) : null; } catch { return null; } };
 // the game's name-tag slots: 2 = pact with you (255) or their pending pact request (1–254, counts down);
@@ -79,6 +88,7 @@ export const borders = p => has("borders") ? (window.__fxBorders(p) || []) : [];
 // pixel helpers; fP = pixelIndex * 4
 export const isOwned = (d, fP) => d[fP + 3] >= 208;
 export const isNeutral = (d, fP) => d[fP + 3] === 0 && d[fP + 2] === 1;
+export const isWater = (d, fP) => d[fP + 3] === 0 && d[fP + 2] === 2;
 export const ownerOf = (d, fP) => ((3 & d[fP]) << 7) + ((3 & d[fP + 1]) << 5) + ((3 & d[fP + 2]) << 3) + (7 & d[fP + 3]);
 
 export const fmt = n => {

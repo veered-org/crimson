@@ -78,6 +78,21 @@ export default (/** @type {ModUtils} */ modUtils) => {
             modUtils.replace(/^/, `window.__fxExpand=function(p){if(${m[1]}.${m[2]}(p)){${m[4]}.${m[5]}.${m[6]}(${m[7]}.${m[8]}(),${m[9]}.${m[10]});return!0}return!1};window.__fxCanExpand=function(p){return!!${m[1]}.${m[2]}(p)};window.__fxAttack=function(t){${m[4]}.${m[5]}.${m[6]}(${m[7]}.${m[8]}(),t);return!0};`);
         });
 
+        // Boats: the game's own "click here to send a boat" order (same checks), and each player's coast pixels
+        tryHook("boat", () => {
+            const c = modUtils.matchOne(/\((\w+)\)\{(\w+)\.(\w+)\.(\w+)\((\w+)\.(\w+),\1\)&&(\w+)\.(\w+)\.(\w+)\((\w+)\.(\w+)\(\),(\w+)\.(\w+)\[7\]\)\}/g);
+            const w = modUtils.matchOne(/this\.(\w+)=function\((\w+)\)\{return!!\w+\.\w+\.passableWater&&(\w+)\.(\w+)\.\w+!==\3\.\4\.\w+&&\3\.\4\.\w+\[\2\]!==\3\.\4\.\w+&&0!==(\w+)\.(\w+)\[\2\]\.length\}/g);
+            modUtils.replace(w[0], w[0].replace(`this.${w[1]}=`, `this.${w[1]}=window.__fxCanBoat=`));
+            modUtils.replace(/^/, `window.__fxBoat=function(px){return!!${c[2]}.${c[3]}.${c[4]}(${c[5]}.${c[6]},px)&&(${c[7]}.${c[8]}.${c[9]}(${c[10]}.${c[11]}(),${c[12]}.${c[13]}[7]),!0)};window.__fxCoast=function(p){return ${w[5]}.${w[6]}[p]};`);
+        });
+        // Boat launches (player, troops, target owner) and landings (player, troops, target, water pixel), for the coach
+        tryHook("boatLaunch", () => modUtils.replaceOne(
+            /(this\.(\w+)\[(\w+)\]=\w+\.\w+\.\w+\((\w+)\[\4\.length-1\],(\w+)\),this\.\w+=\(\w+\+1\)%65536,[^;]*?\w+\.\w+\.\w+\((\w+),\4\[\4\.length-1\],\5,\w+,(\w+)\),)/g,
+            "$1window.__fx&&__fx.plus&&__fx.plus.onBoat($6,$7,this.$2[$3]),"));
+        tryHook("boatLand", () => modUtils.replaceOne(
+            /(\w+\.\w+\[(\w+)\]\.push\((\w+)<<2\),)(\w+\.\w+\(\2,(\w+),(\w+)\),\w+\.\w+\(\2,!0\)\):)/g,
+            "$1window.__fx&&__fx.plus&&__fx.plus.onBoatLand($2,$5,$6,$3),$4"));
+
         // Leaderboard: smaller (Crimson setting) and expose its size for the emoji bar below it
         tryHook("leaderboard", () => {
             modUtils.replaceOne(/(\w+)=Math\.floor\(\.97\*\1\),\((\w+)=document\.createElement\("canvas"\)\)\.width=\1,\2\.height=(\w+),/g,

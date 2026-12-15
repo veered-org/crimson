@@ -22,7 +22,7 @@ function render() {
         const what = k.type === "absolute" ? "Attack % to " + pct(k.value) : k.type === "add" ? (k.value >= 0 ? "Attack % +" : "Attack % −") + pct(Math.abs(k.value)).replace("%", "") + " pts" : "Attack % ×" + k.value;
         rows.push([k.key.toUpperCase(), what]);
     }
-    if (prefs.expandKey) rows.push([prefs.expandKey.toUpperCase(), "Expand; no empty land → attack best target"]);
+    if (prefs.expandKey) rows.push([prefs.expandKey.toUpperCase(), "Expand; no empty land → attack best target, or boat to a weak bot"]);
     if (prefs.attackKey) rows.push([prefs.attackKey.toUpperCase(), "Attack the best target"]);
     rows.push(["V", "Hold: strength view (red weak → green strong)"]);
     rows.push(["T", "Enemy under your mouse: send 🎯 \"attack them\" to every human around them (not to them) · also Alt+click"]);
