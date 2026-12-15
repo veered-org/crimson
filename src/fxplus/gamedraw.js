@@ -84,9 +84,11 @@ window.__fxAtk = (ctx, a, x, y) => {
 };
 
 // ---------- team charts: land, troops, growth ----------
-// drawn twice a second into their own canvases, then copied every frame
-const pies = {};
-let pieAt = 0, pieW = 0, pieGame = null;
+// One card at the left, three rows. Each row: circle (every team's share), your team's share and how it moved in the
+// last 30 s, then the amount and how many times the strongest other team's it is (dot = that team's colour).
+// Drawn twice a second into its own canvas, then copied every frame.
+const TREND_SECS = 30, UP = "#6fe08a", DOWN = "#ff7a7a", DIM = "#c9b3b8";
+let pieCv = null, pieAt = 0, pieKey = "", pieGame = null, shares = [];
 
 // troops and growth per team. Growth = interest + land income per second at this moment (nothing at the 150% cap).
 function teamTotals(d) {
@@ -101,71 +103,96 @@ function teamTotals(d) {
     return { troops, growth };
 }
 
-function drawPie(id, d, size, W, title, vals, mine, unit) {
-    const cv = pies[id] ||= document.createElement("canvas"), x = cv.getContext("2d");
-    if (cv.width !== W) cv.width = cv.height = W;
-    x.clearRect(0, 0, W, W);
-    card(x, 0.5, 0.5, W - 1, W - 1, size * 0.09);
-    const n = d.n, cx = W / 2, cy = W / 2, R = size / 2 - size * 0.04, r = R * 0.56;
-    let total = 0, a0 = -Math.PI / 2, lead = -1;
-    for (let t = 0; t <= n; t++) total += vals[t] || 0;
-    const slices = [];
-    for (let t = 0; t <= n; t++) {
-        const v = vals[t] || 0;
-        if (v <= 0 || !total) continue;
-        const a1 = a0 + 2 * Math.PI * v / total;
-        slices.push({ t, a0, a1, f: v / total });
-        if (lead < 0 || v > vals[lead]) lead = t;
-        a0 = a1;
-    }
-    for (const s of slices) {
-        const out = s.t === mine ? size * 0.035 : 0, mid = (s.a0 + s.a1) / 2;
-        const ox = Math.cos(mid) * out, oy = Math.sin(mid) * out;
-        x.beginPath(); x.arc(cx + ox, cy + oy, R - (out ? 0 : size * 0.02), s.a0, s.a1); x.arc(cx + ox, cy + oy, r, s.a1, s.a0, true); x.closePath();
-        x.fillStyle = (d.cidx && teamCss(d.cidx(s.t))) || d.color(s.t); x.fill();
-        x.lineWidth = Math.max(1.5, size * 0.014); x.strokeStyle = s.t === mine ? GOLD : "rgba(18,6,11,.95)"; x.stroke();
-        if (s.f >= 0.08) {
-            const lr = (R + r) / 2, fs = Math.round(size * 0.085);
-            x.font = `600 ${fs}px ${FONT}`; x.textAlign = "center"; x.textBaseline = "middle";
-            x.lineWidth = fs * 0.28; x.strokeStyle = "rgba(0,0,0,.55)"; x.lineJoin = "round";
-            const lx = cx + ox + Math.cos(mid) * lr, ly = cy + oy + Math.sin(mid) * lr, lbl = Math.round(100 * s.f) + "%";
-            x.strokeText(lbl, lx, ly); x.fillStyle = "#fff"; x.fillText(lbl, lx, ly);
+const sum = v => { let n = 0; for (let i = 0; i < v.length; i++) n += v[i] || 0; return n; };
+const pctText = f => { const p = 100 * f; return (p < 10 ? p.toFixed(1) : Math.round(p)) + "%"; };
+
+// what one row says. shown = your team, or the leading team once you are out
+function rowData(i, title, vals, n, mine, unit) {
+    const v = Array.from({ length: n + 1 }, (_, t) => vals[t] || 0), total = sum(v);
+    const lead = v.indexOf(Math.max(...v)), shown = mine >= 0 && v[mine] > 0 ? mine : lead;
+    let rival = -1;
+    v.forEach((x, t) => { if (t !== shown && x > 0 && (rival < 0 || x > v[rival])) rival = t; });
+    const share = total ? v[shown] / total : 0, old = shares[0];
+    // needs at least 10 s of history; small wobbles show as no change
+    const diff = old && performance.now() - old.at > 10000 ? 100 * (share - (old.s[i][shown] || 0)) : null;
+    return { title, v, total, shown, rival, share, diff, ratio: rival >= 0 ? v[shown] / v[rival] : null, amount: C.fmt(v[shown]) + unit };
+}
+
+function drawTeams(d, rows, H, mine) {
+    const cv = pieCv ||= document.createElement("canvas");
+    let x = cv.getContext("2d");
+    const f1 = Math.round(H * 0.35), f2 = Math.round(H * 0.28), tx = H * 1.02, pad = H * 0.16;
+    const F = (w, px) => x.font = `${w} ${px}px ${FONT}`;
+    // fixed columns, so nothing shifts as the numbers change
+    F(500, f2); const titleW = Math.max(...rows.map(r => x.measureText(r.title).width), x.measureText("000.0k/s").width) + H * 0.14;
+    F(700, f1); const shareW = x.measureText("00.0%").width + H * 0.1;
+    F(600, f2); const trendW = x.measureText("▲00.0").width;
+    const W = Math.ceil(tx + titleW + shareW + trendW + pad), T = H * 3;
+    cv.width = W; cv.height = T;
+    x = cv.getContext("2d");
+    card(x, 0.5, 0.5, W - 1, T - 1, H * 0.14);
+    const css = t => (d.cidx && teamCss(d.cidx(t))) || d.color(t);
+    rows.forEach((r, i) => {
+        const top = i * H, cx = H * 0.52, cy = top + H / 2, R = H * 0.4, r0 = R * 0.5;
+        if (i) { x.fillStyle = "rgba(255,255,255,.09)"; x.fillRect(H * 0.12, top, W - H * 0.24, 1); }
+        let a0 = -Math.PI / 2;
+        const slice = (t, a, b) => {
+            x.beginPath(); x.arc(cx, cy, R, a, b); x.arc(cx, cy, r0, b, a, true); x.closePath();
+            x.fillStyle = css(t); x.fill();
+            x.lineWidth = Math.max(1, H * 0.02); x.strokeStyle = t === mine ? GOLD : "rgba(18,6,11,.95)"; x.stroke();
+        };
+        let own = null;
+        r.v.forEach((v, t) => {
+            if (!(v > 0)) return;
+            const a1 = a0 + 2 * Math.PI * v / r.total;
+            if (t === mine) own = [t, a0, a1]; else slice(t, a0, a1);
+            a0 = a1;
+        });
+        if (own) slice(...own);                                        // last, so its gold edge is whole
+        if (!r.total) return;
+        x.textBaseline = "middle"; x.textAlign = "left";
+        const y1 = top + H * 0.31, y2 = top + H * 0.71;
+        F(500, f2); x.fillStyle = DIM; x.fillText(r.title, tx, y1);
+        F(700, f1); x.fillStyle = r.shown === mine ? GOLD : INK; x.fillText(pctText(r.share), tx + titleW, y1);
+        if (r.diff !== null) {
+            const flat = Math.abs(r.diff) < 0.5;
+            F(600, f2); x.fillStyle = flat ? DIM : r.diff > 0 ? UP : DOWN;
+            x.fillText(flat ? "=" : (r.diff > 0 ? "▲" : "▼") + (Math.abs(r.diff) < 10 ? Math.abs(r.diff).toFixed(1) : Math.round(Math.abs(r.diff))), tx + titleW + shareW, y1);
         }
-    }
-    // centre: what it shows, then your team's share (the leader's when you're out), then the amount
-    const show = mine >= 0 && vals[mine] > 0 ? mine : lead;
-    x.textAlign = "center"; x.textBaseline = "middle";
-    const small = Math.round(size * 0.075);
-    x.font = `600 ${small}px ${FONT}`; x.fillStyle = "#c9b3b8";
-    x.fillText(title, cx, cy - size * 0.125);
-    if (show >= 0 && total) {
-        const pc = 100 * vals[show] / total;
-        x.font = `700 ${Math.round(size * 0.145)}px ${FONT}`; x.fillStyle = show === mine ? GOLD : INK;
-        x.fillText((pc < 10 ? pc.toFixed(1) : Math.round(pc)) + "%", cx, cy + size * 0.005);
-        x.font = `500 ${small}px ${FONT}`; x.fillStyle = "#c9b3b8";
-        x.fillText(unit ? C.fmt(vals[show]) + (unit === "/s" ? "/s" : "") : show === mine ? "your team" : "leader", cx, cy + size * 0.125);
-    }
+        F(500, f2); x.fillStyle = INK; x.fillText(r.amount, tx, y2);
+        if (r.ratio !== null) {
+            const txt = (r.ratio >= 10 ? Math.round(r.ratio) : r.ratio.toFixed(r.ratio < 1 ? 2 : 1)) + "×";
+            F(600, f2); x.fillStyle = r.ratio >= 1 ? UP : DOWN; x.fillText(txt, tx + titleW, y2);
+            const dx = tx + titleW + x.measureText(txt).width + H * 0.15, dr = H * 0.075;
+            x.beginPath(); x.arc(dx, y2, dr, 0, 2 * Math.PI); x.fillStyle = css(r.rival); x.fill();
+            x.lineWidth = 1; x.strokeStyle = "rgba(255,255,255,.5)"; x.stroke();
+        }
+    });
 }
 
 window.__fxPie = (ctx, d) => {
     if (!prefs.enabled || !prefs.uiPie || !window.__fxHideLb) return false;
     try {
-        // three in a row, full size; when the attack bar is in the way, the row sits above it
-        const base = Math.max(60, d.size), gap = Math.round(base * 0.06), ab = document.getElementById("pc-abar"), k = ctx.canvas.width / Math.max(1, innerWidth);
-        const box = ab?.offsetWidth ? ab.getBoundingClientRect() : null, full = Math.round(base * 1.14);
-        const bottom = box && d.x + 3 * full + 3 * gap > box.left * k ? Math.min(d.bottom, Math.floor(box.top * k) - gap) : d.bottom;
-        const em = document.getElementById("pc-emojibar"), top = em?.offsetWidth ? Math.max(d.top, Math.ceil(em.getBoundingClientRect().bottom * k) + gap) : d.top;
-        const W = Math.max(60, Math.min(full, Math.floor(bottom - top))), size = W / 1.14;
-        const now = performance.now(), game = tracker.current();
-        if (now - pieAt > 500 || W !== pieW || game !== pieGame) {
-            pieAt = now; pieW = W; pieGame = game;
-            const me = C.me(), mine = C.alive(me) ? d.team(me) : -1, t = teamTotals(d);
-            drawPie("land", d, size, W, "Land", d.land, mine, "");
-            drawPie("troops", d, size, W, "Troops", t.troops, mine, "n");
-            drawPie("growth", d, size, W, "Growth", t.growth, mine, "/s");
+        // between the emoji bar and the exit button; above the attack bar when that reaches this far left
+        const base = Math.max(60, d.size), gap = Math.round(base * 0.06), k = ctx.canvas.width / Math.max(1, innerWidth);
+        const rect = id => { const e = document.getElementById(id); return e?.offsetWidth ? e.getBoundingClientRect() : null; };
+        const ab = rect("pc-abar"), em = rect("pc-emojibar");
+        const top = em ? Math.max(d.top, Math.ceil(em.bottom * k) + gap) : d.top;
+        const fit = bottom => Math.max(40, Math.min(Math.round(base * 0.62), Math.floor((bottom - top) / 3)));
+        let bottom = d.bottom, H = fit(bottom);
+        const left = em ? Math.round(em.left * k) : d.x;                // same left edge as the leaderboard and emoji bar
+        if (ab && left + H * 4.6 > ab.left * k) { bottom = Math.min(bottom, Math.floor(ab.top * k) - gap); H = fit(bottom); }
+        const now = performance.now(), game = tracker.current(), me = C.me(), mine = C.alive(me) ? d.team(me) : -1, key = H + "," + mine;
+        if (game !== pieGame) { pieGame = game; shares = []; pieAt = 0; }
+        if (now - pieAt > 500 || key !== pieKey) {
+            pieAt = now; pieKey = key;
+            const t = teamTotals(d), all = [d.land, t.troops, t.growth];
+            const s = all.map(v => { const list = Array.from({ length: d.n + 1 }, (_, q) => v[q] || 0), n = sum(list) || 1; return list.map(q => q / n); });
+            shares.push({ at: now, s });
+            while (shares.length > 1 && now - shares[0].at > TREND_SECS * 1000) shares.shift();
+            drawTeams(d, [rowData(0, "Land", d.land, d.n, mine, ""), rowData(1, "Troops", t.troops, d.n, mine, ""), rowData(2, "Growth", t.growth, d.n, mine, "/s")], H, mine);
         }
-        const y = bottom - W;
-        ["land", "troops", "growth"].forEach((id, i) => ctx.drawImage(pies[id], d.x + i * (W + gap), y));
+        ctx.drawImage(pieCv, left, bottom - pieCv.height);
         return true;
     } catch (e) { console.error("[crimson pie]", e); return false; }
 };
