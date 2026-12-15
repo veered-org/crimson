@@ -1,5 +1,5 @@
-window.__fxHooks = ["view", "pixels", "income", "baseRate", "attacks", "borders", "gfx", "noStoreLinks", "noWatermark", "hqBackground", "expand", "leaderboard", "hideLeaderboard", "teamColors", "pie", "attackBoxesY", "attackData", "attackBoxes",
-	"emojis", "targetSignal", "emojiPicker", "hideBalance", "hideStats", "messageFields", "words", "messages", "peace", "pact", "stalemate", "peaceVotes", "hideBar"
+window.__fxHooks = ["view", "pixels", "income", "baseRate", "attacks", "borders", "gfx", "noStoreLinks", "noWatermark", "hqBackground", "expand", "boat", "boatLaunch", "boatLand", "leaderboard", "hideLeaderboard", "teamColors", "pie", "attackBoxesY",
+	"attackData", "attackBoxes", "emojis", "targetSignal", "emojiPicker", "hideBalance", "hideStats", "messageFields", "words", "messages", "peace", "pact", "stalemate", "peaceVotes", "hideBar"
 ];
 window.__fxPeace = {
 	state: function() {
@@ -50,6 +50,12 @@ window.__fxAtkData = {
 	troops: function(p, i) {
 		return ae.gy(p, i)
 	}
+};
+window.__fxBoat = function(px) {
+	return !!bQ.iN.iO(aE.fV, px) && (bB.iD.iP(aS.iH(), bR.gN[7]), !0)
+};
+window.__fxCoast = function(p) {
+	return ah.hS[p]
 };
 window.__fxExpand = function(p) {
 	if (bw.iJ(p)) {
@@ -13202,7 +13208,7 @@ function agr() {
 }
 
 function agm() {
-	this.nG = function(player) {
+	this.nG = window.__fxCanBoat = function(player) {
 		return !!aE.data.passableWater && bQ.z.mz !== bQ.z.lN && bQ.z.lD[player] !== bQ.z.ahf && 0 !== ah.hS[player].length
 	}, this.tB = function(aeg) {
 		var n4 = bR.gN[1];
@@ -13743,7 +13749,7 @@ function agf() {
 			if ((kI = ad.fd(akc)) === player) return void bg.hB(player, iY - bD.h7.hA(player, iY), 12);
 			if (!bw.fe(player, kI)) return void bB.lB.sb(player, kI, iY)
 		}
-		ae.kU(player, kI) || ae.kn(player) ? (ah.hD[player].push(ah6 << 2), ae.eu(player, iY, kI), aG.kG(player, !0)) : bg.hB(player, iY, 12)
+		ae.kU(player, kI) || ae.kn(player) ? (ah.hD[player].push(ah6 << 2), window.__fx && __fx.plus && __fx.plus.onBoatLand(player, iY, kI, ah6), ae.eu(player, iY, kI), aG.kG(player, !0)) : bg.hB(player, iY, 12)
 	}
 	this.eq = function() {
 		for (var n0 = bQ.z.n0, nE = bQ.z.nE, ahd = bQ.z.ahd, aC = bQ.z.mz - 1; 0 <= aC; aC--) 65535 === ahd[aC] && n0[aC] % 64 != 7 && function(aC, ah6, ii) {
@@ -13825,7 +13831,7 @@ function agc() {
 				akn = (player << 3) + akm;
 			this.n3[fl] = akn, this.nE[fl] = akl, this.ahd[fl] = 0, iY < 60 && (bD.h7.h8(player, 60 - iY), iY = 60), this.aBi[fl] = iY, this.aiK[fl] = bQ.jb.nK(fl, bP.ja(akl)), this.n2[fl] = akk, this.n0[fl] = n4, this.aiM[fl] = 0, this.aiN[fl] =
 				0, this.n1[fl] = mU, this.nD[fl] = 0, this.ahe[fl] = akl, this.aDI[fl] = jR + 1, this.aiO[fl] = bQ.ly.ajg(mU[mU.length - 1], n4), this.nI = (akk + 1) % 65536, this.lD[player] = akm + 1, this.aDF[akn] = fl, this.mz++, bQ.n4.akb(
-					player, mU[mU.length - 1], n4, akk, iY), bQ.aBj.show(player, akk)
+					player, mU[mU.length - 1], n4, akk, iY), window.__fx && __fx.plus && __fx.plus.onBoat(player, iY, this.aiO[fl]), bQ.aBj.show(player, akk)
 		}, this.eq = function() {
 			bQ.n4.eq(), bQ.tH.eq();
 			var tM = bQ.tM;
