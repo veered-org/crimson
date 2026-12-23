@@ -93,7 +93,7 @@ function onAttack(attacker, troops, target) {
     // you just attacked a much stronger player
     if (attacker === me && target < G.n && !C.allied(target, me) && !G.replay && t >= 40) {
         const b = C.balances(), r = (b?.[target] || 0) / Math.max(1, (b?.[me] || 0) + troops);
-        if (r >= 1.3) alert("hitstrong:" + target, "high", `Warning: ${G.names[target]} is ${r.toFixed(1)}× stronger`, 30, `Warning: ${G.names[target]} is ${r.toFixed(1)} times stronger`);
+        if (r >= 1.3) alert("hitstrong:" + target, "high", `Warning: ${G.names[target]} is ${r.toFixed(1)}× stronger`, 30, `Careful: ${G.names[target]} is stronger`);
     }
     if (G.firstAttackAt[attacker] < 0) G.firstAttackAt[attacker] = t;
     if (G.log.length < 60000) {
@@ -114,7 +114,7 @@ function onAttack(attacker, troops, target) {
             const nb = G.neighbors?.find(x => x.p === target && x.border >= 3), tb = C.balances()?.[target] || 0;
             if (nb && troops >= 0.2 * tb) {
                 G.joinTarget = { p: target, until: t + 8, ally: attacker };
-                alert("join:" + target, "high", `Join: ${G.names[attacker]} is hitting ${G.names[target]}. Hit them now.`, 30, `Attack ${G.names[target]} now, with ${G.names[attacker]}`);
+                alert("join:" + target, "high", `Join: ${G.names[attacker]} is hitting ${G.names[target]}. Hit them now.`, 30, `Attack ${G.names[target]} now`);
             }
         }
         if (partner) {
@@ -130,7 +130,7 @@ function onAttack(attacker, troops, target) {
         G.troopsOnMe[attacker] += troops;
         const myBal = C.balances()[me] || 1, ratio = troops / myBal;
         const lvl = ratio >= 0.5 ? "high" : ratio >= 0.2 ? "mid" : "low";
-        alert("inc" + attacker, lvl, `${G.names[attacker]} is attacking you with ${C.fmt(troops)} (${Math.round(ratio * 100)}% of your troops)`, 8, `${G.names[attacker]} is attacking you with ${C.sayNum(troops)}, ${Math.round(ratio * 100)} percent of your troops`);
+        alert("inc" + attacker, lvl, `${G.names[attacker]} is attacking you with ${C.fmt(troops)} (${Math.round(ratio * 100)}% of your troops)`, 8, `${G.names[attacker]} is attacking you with ${C.sayNum(troops)}`);
     }
     if (troops >= 5000 || target === me || attacker === me)
         pushFeed("attack", neutral ? `${G.names[attacker]} → empty land (${C.fmt(troops)})` : `${G.names[attacker]} → ${G.names[target] ?? "?"} (${C.fmt(troops)})`, { a: attacker, b: neutral ? -1 : target });
@@ -164,7 +164,7 @@ function onBoat(player, troops, target) {
         // with nobody next door there is less to guard, so a bigger boat is fine
         const big = pct >= (near ? 30 : 60);
         if (big) G.coach.bigBoats.push({ t, pct, troops, left, name });
-        if (r >= 1.3) alert("hitstrong:" + target, "high", `Boat warning: ${name} is ${r.toFixed(1)}× stronger`, 30, `Boat warning: ${name} is ${r.toFixed(1)} times stronger`);
+        if (r >= 1.3) alert("hitstrong:" + target, "high", `Boat warning: ${name} is ${r.toFixed(1)}× stronger`, 30, `Careful: ${name} is stronger`);
         else if (big) alert("bigboat", "mid", `Big boat: ${pct}% of your troops, ${C.fmt(left)} left at home`, 20);
     } catch (e) { console.error("[fxplus boat]", e); }
 }
@@ -304,7 +304,7 @@ function checkAllIn(game, p, troops, target) {
     const t = nowSec(), pct = Math.round(100 * frac);
     G.allIn = { p, pct, at: t, until: t + ALLIN_SECS, onMe: target === me };
     G.bestTarget = p; G.preferAttack = true;
-    alert("allin:" + p, "high", `${G.names[p]} just sent ${pct}%${target === me ? " at you" : ""}: good time to attack them`, 12, `Attack ${G.names[p]} now: they just sent ${pct} percent${target === me ? " at you" : ""}`);
+    alert("allin:" + p, "high", `${G.names[p]} just sent ${pct}%${target === me ? " at you" : ""}: good time to attack them`, 12, `Attack ${G.names[p]} now`);
 }
 // the all-in to answer right now, if any (gone once you have hit them, or after a few seconds)
 function allInNow() {
@@ -487,7 +487,7 @@ function alliances(me, bal, land, nb) {
         const from = asks.from.filter(x => x !== me && x !== q).map(x => G.names[x]).slice(0, 2).join(" and ") || "A player";
         const nx = near(q), r = rel(q);
         if (nx) G.joinTarget = { p: q, until: t + 10, ally: asks.from[0] ?? -1 };
-        alert("ask:" + q, nx ? "high" : "mid", `${from} suggests attacking ${G.names[q]} (${fmtR(r)})${nx ? ": next door, E hits them" : ", not next to you"}.`, 30, `${from} suggests attacking ${G.names[q]}`);
+        alert("ask:" + q, nx ? "high" : "mid", `${from} suggests attacking ${G.names[q]} (${fmtR(r)})${nx ? ": next door, E hits them" : ", not next to you"}.`, 30, `Attack ${G.names[q]}: teammate asks`);
     }
     for (const q of [...seen]) if (!asks.at.includes(q)) seen.delete(q);
 }
@@ -606,7 +606,7 @@ function buildRecommendations() {
     const t = nowSec();
     // end of the opening: slow down for ~20 s so troops catch up with all that new land
     G.slowDown = t >= 60 && t < 80 && !G.replay;
-    if (t >= 60 && t < 65 && !G.replay) alert("slow60", "high", "1 minute: a good moment to slow down and let troops build for about 20 s.", 999, "One minute: slow down and let troops build");
+    if (t >= 60 && t < 65 && !G.replay) alert("slow60", "high", "1 minute: a good moment to slow down and let troops build for about 20 s.", 999, "Slow down expansion");
     if (t >= 50 && land > 0 && !G.replay) {
         const lands = C.lands(), bals = C.balances();
         const others = [];
@@ -622,13 +622,13 @@ function buildRecommendations() {
             G.thin = true;
             const msg = `Thin: ${myDen.toFixed(1)} troops/px vs ${med.toFixed(1)} ${near.length >= 2 ? "next door" : "for others"}. Could help to pause expanding and let troops build.`;
             recs.unshift({ level: "warn", text: msg });
-            alert("thin", "high", msg, 45, "Troops are thin: could help to pause expanding");
+            alert("thin", "high", msg, 45, "Slow down expansion");
         }
         // strong neighbours: leave them alone, hit the weaker ones
         for (const n of foes) {
             if (n.border < 3 || n.bal < bal * 1.5) continue;
             const offer = C.pactState(n.p) === "offer";
-            alert("strong:" + n.p, "high", `Strong neighbor: ${n.name} has ${(n.bal / Math.max(bal, 1)).toFixed(1)}× your troops.${C.isTeamGame() ? "" : offer ? " They offered a pact: accepting secures that border." : " A pact would secure that border."}`, 120, `Strong neighbor: ${n.name} has ${(n.bal / Math.max(bal, 1)).toFixed(1)} times your troops`);
+            alert("strong:" + n.p, "high", `Strong neighbor: ${n.name} has ${(n.bal / Math.max(bal, 1)).toFixed(1)}× your troops.${C.isTeamGame() ? "" : offer ? " They offered a pact: accepting secures that border." : " A pact would secure that border."}`, 120, `Watch ${n.name}: strong neighbor`);
         }
     }
 
@@ -733,7 +733,7 @@ function sample() {
                 if (nb.ally) continue;
                 nb.ratio = nb.bal / myRef;
                 if (nb.ratio >= 1.5 && nb.border >= 20 && nb.bal >= 200)
-                    alert("big" + nb.p, nb.ratio >= 3 ? "high" : "mid", `${nb.name} has ${nb.ratio.toFixed(1)}× your troops on your border`, 45, `${nb.name} has ${nb.ratio.toFixed(1)} times your troops on your border`);
+                    alert("big" + nb.p, nb.ratio >= 3 ? "high" : "mid", `${nb.name} has ${nb.ratio.toFixed(1)}× your troops on your border`, 45, `Watch ${nb.name}: troops on your border`);
                 const h0 = nb.hist[0];
                 if (h0 && t - h0[0] >= 15 && nb.bal > h0[1] * 1.6 && nb.bal - h0[1] > 0.3 * myRef && nb.bal > myRef * 0.7)
                     alert("save" + nb.p, "mid", `${nb.name} is building up troops fast (${C.fmt(h0[1])} → ${C.fmt(nb.bal)})`, 40);

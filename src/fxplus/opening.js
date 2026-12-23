@@ -79,6 +79,8 @@ const showAllIn = a => showCue("go", `PRESS ${(prefs.expandKey || "E").toUpperCa
 
 const kf = () => window.__fx?.keybindFunctions;
 let game = null, phase = -1, sent = 0, lastAt = -1, after = 0, measureAt = 0, pushed = false, setTen = false, hitMode = false;
+let spokeAt = -1;            // when the spoken cue for the coming send was said (-1 = not yet)
+const pHist = [];            // recent [t, wait progress], to tell how soon the send is due
 
 setInterval(() => {
     const el = document.getElementById("fxp-expand");
@@ -97,7 +99,7 @@ setInterval(() => {
             if (!on) game = null;
             return;
         }
-        if (game !== G) { game = G; phase = -1; sent = G.attacksBy?.[me] || 0; lastAt = -1; after = 0; measureAt = 0; pushed = false; setTen = false; hitMode = false; }
+        if (game !== G) { game = G; spokeAt = -1; pHist.length = 0; phase = -1; sent = G.attacksBy?.[me] || 0; lastAt = -1; after = 0; measureAt = 0; pushed = false; setTen = false; hitMode = false; }
 
         // attack % for this step
         const i = PLAN.findIndex(([a, b]) => t >= a && t < b);
@@ -112,7 +114,7 @@ setInterval(() => {
         const MAXGAP = maxGapAt(t);
         // your sends: note when, then (a moment later, once the troops have left) how many you kept
         const nowSent = G.attacksBy?.[me] || 0, bal = C.balances()?.[me] || 0;
-        if (nowSent > sent) { sent = nowSent; lastAt = t; after = 0; measureAt = performance.now() + 300; if (t >= PUSH) pushed = true; }
+        if (nowSent > sent) { spokeAt = -1; pHist.length = 0; sent = nowSent; lastAt = t; after = 0; measureAt = performance.now() + 300; if (t >= PUSH) pushed = true; }
         if (measureAt && performance.now() >= measureAt) { after = Math.max(1, bal); measureAt = 0; }
         const REGROW = regrowAt(t), regrown = lastAt >= 0 && !measureAt && after > 0 && (bal >= after * REGROW || t - lastAt >= MAXGAP);
         let due, push = false;
@@ -139,17 +141,29 @@ setInterval(() => {
         else if (busy) showCue("wait", "WAIT", `still expanding · ${C.fmt(out)} out`, null);
         else if (after > 0) showCue("wait", "WAIT", `troops growing`, waitProgress(t, lastAt, bal, after));
         else showCue("wait", "WAIT", "", null);
+        // spoken cue ("Expand now" / "Attack Bob now" / "Boat to Bob now"): it starts early so its LAST word lands on
+        // the moment to send. The time left comes from how fast the wait is filling up.
+        {
+            const who = G.bestTarget == null ? "" : " " + C.nameOf(G.bestTarget);
+            const line = `${push ? "Push" : G.expand && !G.preferAttack ? "Expand" : mv.kind === "boat" ? `Boat to ${mv.boat.name}` : `Attack${who}`} now`;
+            let eta = Infinity;
+            if (!due && !busy && !open && (G.expand || (t >= ATTACK_FROM && target))) {
+                if (lastAt < 0) eta = FIRST - t;
+                else if (after > 0 && t < 50) {
+                    const p = waitProgress(t, lastAt, bal, after), old = pHist[0];
+                    pHist.push([t, p]);
+                    while (pHist.length > 1 && t - pHist[0][0] > 0.6) pHist.shift();
+                    if (old && t - old[0] >= 0.25 && p > old[1]) eta = (1 - p) * (t - old[0]) / (p - old[1]);
+                }
+            } else pHist.length = 0;
+            if (due) { if (spokeAt < 0) { spokeAt = t; window.__crimsonSfx?.("ping", 0, line, true); } }
+            else if (spokeAt >= 0) { if (t - spokeAt > 2.5) spokeAt = -1; }                    // said it, the moment passed without a send
+            else if (eta <= (window.__crimsonSayLead?.(line) ?? 0.8) && window.__crimsonSay?.(line)) spokeAt = t;
+        }
         if (!el) return;
         if (due) {
             const key = (prefs.expandKey || "").toUpperCase(), pct = pctCue;
             const txt = `${key ? key + ": " : ""}${push ? "finishing push" : G.expand && !G.preferAttack ? "expand" : mv.kind === "boat" ? "boat" : "attack"} now · ${pct}%`;
-            if (!el.dataset.cue) {
-                el.dataset.cue = txt;
-                // spoken: "Attack Bob with 15 percent" / "Expand with 30 percent" / "Boat to Bob with 15 percent"
-                const who = G.bestTarget == null ? "" : " " + C.nameOf(G.bestTarget);
-                const act = push ? "Finishing push" : G.expand && !G.preferAttack ? "Expand" : mv.kind === "boat" ? `Boat to ${mv.boat.name}` : `Attack${who}`;
-                window.__crimsonSfx?.("ping", 0, `${act} with ${pct} percent`, true);
-            }
             el.dataset.cue = txt;
             delete el.dataset.cuewait;
         } else {

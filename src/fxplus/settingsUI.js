@@ -251,7 +251,7 @@ function build() {
             sv.append("Sound volume ");
             const rng = Object.assign(document.createElement("input"), { type: "range", min: 0, max: 100, step: 5, value: prefs.soundVol ?? 60 });
             rng.oninput = () => setPref("soundVol", +rng.value);
-            rng.onchange = () => window.__crimsonSfx?.("kill", 0, "Attack Bob with 15 percent", true);
+            rng.onchange = () => window.__crimsonSfx?.("kill", 0, "Expand now", true);
             sv.append(rng);
             pendant.nodes.push(sv);
         }

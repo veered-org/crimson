@@ -59,12 +59,22 @@ try { pickVoice(); synth?.addEventListener("voiceschanged", pickVoice); } catch 
 // names can hold emoji, clan brackets and symbols: keep what can be read aloud
 const clean = t => String(t).replace(/×/g, " times ").replace(/%/g, " percent").replace(/[^\p{L}\p{N} .,:!?'-]/gu, " ").replace(/\s+/g, " ").trim();
 // urgent lines cut off whatever is being said; others wait their turn, and at most one waits (a backlog is old news)
+// how long a line took from "speak" to its last word (seconds), measured as it plays: a cue that must END on
+// the moment to act starts that much early
+const took = new Map();
+let current = null;
+export function sayLead(text) {
+    text = clean(text);
+    return took.get(text) ?? 0.35 + 0.055 * text.length;
+}
 function speak(text, urgent, fallback) {
     text = clean(text);
     if (!text || !synth || voiceBad || !voice) return false;
-    if (urgent) synth.cancel();
+    if (urgent) { if (current) current.cut = true; synth.cancel(); }
     else if (synth.pending) return true;
-    const u = new SpeechSynthesisUtterance(text);
+    const u = new SpeechSynthesisUtterance(text), t0 = performance.now();
+    current = u;
+    u.onend = () => { if (!u.cut) took.set(text, Math.max(0.3, Math.min(2.5, (performance.now() - t0) / 1000))); };
     u.voice = voice; u.lang = voice.lang; u.rate = 1.25;
     u.volume = Math.max(0, Math.min(100, prefs.soundVol ?? 60)) / 100;
     u.onerror = e => { if (e.error !== "interrupted" && e.error !== "canceled") { voiceBad = true; fallback?.(); } };
@@ -84,6 +94,12 @@ export function play(name, gap = 0, say = "", urgent = false) {
     tones();
 }
 window.__crimsonSfx = play;
+/** say a line right away, voice only (no tone); false when the voice is off or missing */
+export function say(text) {
+    try { return !!(prefs.sounds && prefs.voice !== false && speak(text, true)); } catch { return false; }
+}
+window.__crimsonSay = say;
+window.__crimsonSayLead = sayLead;
 
 tracker.onUpdate(ev => {
     if (C.isReplay()) return;
