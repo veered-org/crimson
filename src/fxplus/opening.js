@@ -143,7 +143,13 @@ setInterval(() => {
         if (due) {
             const key = (prefs.expandKey || "").toUpperCase(), pct = pctCue;
             const txt = `${key ? key + ": " : ""}${push ? "finishing push" : G.expand && !G.preferAttack ? "expand" : mv.kind === "boat" ? "boat" : "attack"} now · ${pct}%`;
-            if (!el.dataset.cue) { el.dataset.cue = txt; window.__crimsonSfx?.("ping"); }
+            if (!el.dataset.cue) {
+                el.dataset.cue = txt;
+                // spoken: "Attack Bob with 15 percent" / "Expand with 30 percent" / "Boat to Bob with 15 percent"
+                const who = G.bestTarget == null ? "" : " " + C.nameOf(G.bestTarget);
+                const act = push ? "Finishing push" : G.expand && !G.preferAttack ? "Expand" : mv.kind === "boat" ? `Boat to ${mv.boat.name}` : `Attack${who}`;
+                window.__crimsonSfx?.("ping", 0, `${act} with ${pct} percent`, true);
+            }
             el.dataset.cue = txt;
             delete el.dataset.cuewait;
         } else {

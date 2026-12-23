@@ -103,3 +103,11 @@ export const fmtTime = sec => {
     sec = Math.max(0, Math.round(sec));
     return Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
 };
+/** troop counts the way you'd say them: 12 thousand, 1.2 million */
+export function sayNum(n) {
+    n = Math.round(n || 0);
+    if (n >= 1e6) return (n / 1e6).toFixed(1).replace(/\.0$/, "") + " million";
+    if (n >= 1e4) return Math.round(n / 1e3) + " thousand";
+    if (n >= 1e3) return (n / 1e3).toFixed(1).replace(/\.0$/, "") + " thousand";
+    return String(n);
+}

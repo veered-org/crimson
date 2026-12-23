@@ -1,5 +1,5 @@
-// Crimson sound effects: short synthesized tones (no files), one per game event.
-// Off with Settings -> "Sound effects"; volume slider beside the alert setting.
+// Crimson sounds: each game event is SPOKEN ("Attack Bob with 15 percent"); the short synthesized tones are the
+// fallback when "Speak alerts" is off or the browser has no voice. Off with Settings -> "Sound effects".
 import * as C from "./core.js";
 import { prefs } from "./prefs.js";
 import tracker from "./tracker.js";
@@ -47,27 +47,54 @@ const SFX = {
     ping:     () => { tone(1200, 0, .06, { type: "sine", vol: .3 }); tone(1600, .06, .08, { type: "sine", vol: .25 }); },
 };
 
-/** play one effect; `gap` = minimum seconds between two of the same kind */
-export function play(name, gap = 0) {
-    if (!prefs.sounds || !SFX[name]) return;
+// ---- voice ----
+const synth = window.speechSynthesis;
+let voice = null, voiceBad = false;
+function pickVoice() {
+    const en = (synth?.getVoices() || []).filter(v => /^en/i.test(v.lang));
+    const us = en.filter(v => /^en[-_]US/i.test(v.lang));
+    voice = us.find(v => /natural/i.test(v.name)) || en.find(v => /natural/i.test(v.name)) || us.find(v => /google/i.test(v.name)) || us[0] || en[0] || null;
+}
+try { pickVoice(); synth?.addEventListener("voiceschanged", pickVoice); } catch { }
+// names can hold emoji, clan brackets and symbols: keep what can be read aloud
+const clean = t => String(t).replace(/×/g, " times ").replace(/%/g, " percent").replace(/[^\p{L}\p{N} .,:!?'-]/gu, " ").replace(/\s+/g, " ").trim();
+// urgent lines cut off whatever is being said; others wait their turn, and at most one waits (a backlog is old news)
+function speak(text, urgent, fallback) {
+    text = clean(text);
+    if (!text || !synth || voiceBad || !voice) return false;
+    if (urgent) synth.cancel();
+    else if (synth.pending) return true;
+    const u = new SpeechSynthesisUtterance(text);
+    u.voice = voice; u.lang = voice.lang; u.rate = 1.25;
+    u.volume = Math.max(0, Math.min(100, prefs.soundVol ?? 60)) / 100;
+    u.onerror = e => { if (e.error !== "interrupted" && e.error !== "canceled") { voiceBad = true; fallback?.(); } };
+    synth.speak(u);
+    return true;
+}
+
+/** one event: say `say` aloud (or play the tone `name` when the voice is off / missing); `gap` = minimum seconds between two of the same kind */
+export function play(name, gap = 0, say = "", urgent = false) {
+    if (!prefs.sounds || !(SFX[name] || say)) return;
     const now = performance.now();
-    if (now - last < 120) return;
-    if (gap && now - (lastBy.get(name) || 0) < gap * 1000) return;
+    if (now - last < 120 && !urgent) return;
+    if (gap && lastBy.has(name) && now - lastBy.get(name) < gap * 1000) return;
     last = now; lastBy.set(name, now);
-    try { SFX[name](); } catch { }
+    const tones = () => { try { SFX[name]?.(); } catch { } };
+    try { if (say && prefs.voice !== false && speak(say, urgent, tones)) return; } catch { }
+    tones();
 }
 window.__crimsonSfx = play;
 
 tracker.onUpdate(ev => {
     if (C.isReplay()) return;
     if (ev.type === "alert") {
-        const a = ev.alert, k = a.key || "";
-        if (k === "dead") play("dead");
-        else if (k.startsWith("inc")) { if (a.level === "high") play("danger", 4); else if (a.level === "mid") play("incoming", 3); }
-        else if (a.level === "high") play("alert", 6);
+        const a = ev.alert, k = a.key || "", say = a.say || a.text;
+        if (k === "dead") play("dead", 0, say, true);
+        else if (k.startsWith("inc")) { if (a.level === "high") play("danger", 4, say, true); else if (a.level === "mid") play("incoming", 3, say); }
+        else if (a.level === "high") play("alert", k.startsWith("allin") || k.startsWith("join") ? 0 : 6, say, k.startsWith("allin") || k.startsWith("join"));
     }
-    if (ev.type === "kill") play("kill");
-    if (ev.type === "report" && ev.report.reason === "ended" && !ev.report.replay) play(ev.report.won ? "win" : ev.report.diedAt != null ? "" : "over");
+    if (ev.type === "kill") play("kill", 0, `You eliminated ${C.nameOf(ev.p)}`);
+    if (ev.type === "report" && ev.report.reason === "ended" && !ev.report.replay) play(ev.report.won ? "win" : ev.report.diedAt != null ? "" : "over", 0, ev.report.won ? "Victory" : ev.report.diedAt != null ? "" : "Game over");
 });
 
 // game start (spawn picked) and peace votes
@@ -75,10 +102,10 @@ let wasPlaying = false, voteOpen = false;
 setInterval(() => {
     try {
         const playing = C.inGame() && !C.isSpawnPhase() && !C.isReplay();
-        if (playing && !wasPlaying) play("start");
+        if (playing && !wasPlaying) play("start", 0, "Game started");
         wasPlaying = playing;
         const open = !!window.__fxVote?.()?.[4];
-        if (open && !voteOpen && playing) play("peace");
+        if (open && !voteOpen && playing) play("peace", 0, "Peace vote");
         voteOpen = open;
     } catch { }
 }, 250);
