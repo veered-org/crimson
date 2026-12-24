@@ -115,7 +115,7 @@ setInterval(() => {
             if (!on) game = null;
             return;
         }
-        if (game !== G) { game = G; spokeAt = -1; pHist.length = outHist.length = 0; phase = -1; sent = G.attacksBy?.[me] || 0; lastAt = -1; after = 0; measureAt = 0; pushed = false; setTen = false; hitMode = false; }
+        if (game !== G) { game = G; spokeAt = -1; pHist.length = outHist.length = 0; phase = -1; sent = (G.attacksBy?.[me] || 0) - (G.boatHits || 0); lastAt = -1; after = 0; measureAt = 0; pushed = false; setTen = false; hitMode = false; }
 
         // attack % for this step
         const i = PLAN.findIndex(([a, b]) => t >= a && t < b);
@@ -129,7 +129,7 @@ setInterval(() => {
         }
         const MAXGAP = maxGapAt(t), growing = !!G.expand && !G.preferAttack;
         // your sends: note when, then (a moment later, once the troops have left) how many you kept
-        const nowSent = G.attacksBy?.[me] || 0, bal = C.balances()?.[me] || 0;
+        const nowSent = (G.attacksBy?.[me] || 0) - (G.boatHits || 0), bal = C.balances()?.[me] || 0;
         if (nowSent > sent) { spokeAt = -1; pHist.length = outHist.length = 0; sent = nowSent; lastAt = t; after = 0; measureAt = performance.now() + 300; if (t >= PUSH) pushed = true; }
         if (measureAt && performance.now() >= measureAt) { after = Math.max(1, bal); measureAt = 0; }
         const REGROW = regrowAt(t), regrown = lastAt >= 0 && !measureAt && after > 0 && ((growing && t >= QUICK) || bal >= after * REGROW || t - lastAt >= MAXGAP);

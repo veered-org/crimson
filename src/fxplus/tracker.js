@@ -87,7 +87,7 @@ function onAttack(attacker, troops, target) {
     G.attacksBy[attacker]++;
     if (target < G.n) { G.lastAttacker[target] = attacker; G.lastAttackAt[target] = t; }
     const byBoat = attacker === me && G.landing;
-    if (byBoat) G.landing = false;
+    if (byBoat) { G.landing = false; G.boatHits = (G.boatHits || 0) + 1; }
     if (attacker === me && !byBoat && target < G.n && !C.allied(target, me) && !G.replay) setTimeout(checkOversend, 300, G, troops, target, C.balances()?.[target] || 0);
     if (attacker === me) { G.myLastAttackAt = t; if (target < G.n) (G.myHitAt ||= {})[target] = t; }
     // you just attacked a much stronger player
@@ -288,6 +288,18 @@ function boatOk(b) {
 /** you already have an attack on p (or just ordered one: the game takes a moment to start it) */
 function alreadyHitting(p) { return nowSec() - (G.sentTo.get(p) ?? -9) < 1.5 || C.attackingWith(C.me(), p) > 0; }
 const noteSent = key => G?.sentTo.set(key, nowSec());
+
+/** who Space attacks: looked up at the key press. The marked best target if it still touches you, else the best enemy next
+ *  to you; one you are not attacking yet comes first, but with nobody else left it is sent more troops. null = no enemy next to you */
+function attackTarget() {
+    const me = C.me(), nb = G && analyzeBorder(me);
+    if (!nb) return null;
+    const bals = C.balances(), lands = C.lands(), mine = bals[me];
+    const list = [...nb.shared].filter(([p]) => p !== me && C.alive(p) && !C.allied(p, me) && !C.pact(p))
+        .map(([p, border]) => ({ p, busy: alreadyHitting(p), sc: border / (1 + bals[p] / Math.max(1, lands[p])) * (bals[p] < mine ? 2 : 0.5) + (p === G.bestTarget ? 1e6 : 0) }))
+        .sort((a, b) => a.busy - b.busy || b.sc - a.sc);
+    return list[0]?.p ?? null;
+}
 
 /** what the expand / attack key would do right now: { kind: "expand" | "attack" | "boat" | "wait" | "none", p, boat } */
 function nextMove() {
@@ -1024,5 +1036,5 @@ setInterval(() => {
     } catch (e) { console.error("[fxplus]", e); }
 }, 250);
 
-export const tracker = { onAttack, onBoat, onBoatLand, nextMove, emptyIslands, alreadyHitting: p => !!G && alreadyHitting(p), noteSent, allInNow, onUpdate, current, history, lastGameReport, spawnMemory, tps: () => tps };
+export const tracker = { onAttack, onBoat, onBoatLand, nextMove, attackTarget, emptyIslands, alreadyHitting: p => !!G && alreadyHitting(p), noteSent, allInNow, onUpdate, current, history, lastGameReport, spawnMemory, tps: () => tps };
 export default tracker;

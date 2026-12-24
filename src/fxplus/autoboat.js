@@ -1,4 +1,4 @@
-// R: send a boat (at your attack %) to each nearby empty island, nearest first, one every 1-6 s,
+// R: send the smallest boat (0.1%; the game makes it at least 60 troops) to each nearby empty island, nearest first, one every 1-6 s,
 // until no empty island has been in reach for a few seconds or you press R again. Says aloud when it goes on and off.
 import * as C from "./core.js";
 import tracker from "./tracker.js";
@@ -28,6 +28,12 @@ function next(secs = GAP[0] + Math.random() * (GAP[1] - GAP[0])) {
     clearTimeout(timer);
     timer = setTimeout(step, 1000 * secs);
 }
+// the order reads the attack % the moment it is made, so yours is back before anything can redraw or use it
+function smallBoat(px) {
+    const kf = window.__fx?.keybindFunctions, mine = kf?.getAbsolute?.();
+    if (!(mine > 0)) return window.__fxBoat(px);
+    try { kf.setAbsolute(1 / 1024); return window.__fxBoat(px); } finally { kf.setAbsolute(mine); }
+}
 function step() {
     if (!on) return;
     try {
@@ -42,7 +48,7 @@ function step() {
             const mine = sent.filter(s => i.has(s.px));
             return mine.length < TRIES && !mine.some(s => now - s.at < ON_WAY);
         });
-        const to = open.find(i => window.__fxBoat(i.px));
+        const to = open.find(i => smallBoat(i.px));
         if (to) {
             sent.push({ px: to.px, at: now }); lastWork = now;
             flash("Boat to empty island", true);
