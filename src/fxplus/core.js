@@ -39,6 +39,8 @@ export const expandingTroops = p => {
         return s;
     } catch { return 0; }
 };
+/** p's last expansion is still going (the last 2% of a send doesn't count: it is gone within moments) */
+export const expanding = p => expandingTroops(p) > 0.02 * (balances()?.[p] || 0);
 /** troops p has in a land attack on t right now (0 = not attacking them) */
 export const attackingWith = (p, t) => {
     try {

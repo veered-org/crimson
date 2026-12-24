@@ -61,7 +61,8 @@ const clean = t => String(t).replace(/×/g, " times ").replace(/%/g, " percent")
 // urgent lines cut off whatever is being said; others wait their turn, and at most one waits (a backlog is old news)
 // how long a line took from "speak" to its last word (seconds), measured as it plays: a cue that must END on
 // the moment to act starts that much early
-const took = new Map();
+const TOOK_KEY = "crimson_say_secs";
+const took = new Map((() => { try { return JSON.parse(localStorage.getItem(TOOK_KEY) || "[]"); } catch { return []; } })());
 let current = null;
 export function sayLead(text) {
     text = clean(text);
@@ -74,7 +75,12 @@ function speak(text, urgent, fallback) {
     else if (synth.pending) return true;
     const u = new SpeechSynthesisUtterance(text), t0 = performance.now();
     current = u;
-    u.onend = () => { if (!u.cut) took.set(text, Math.max(0.3, Math.min(2.5, (performance.now() - t0) / 1000))); };
+    u.onend = () => {
+        if (u.cut) return;
+        took.set(text, Math.max(0.3, Math.min(2.5, (performance.now() - t0) / 1000)));
+        // kept between games for the fixed short lines, so the first cue of a game is on time too
+        try { localStorage.setItem(TOOK_KEY, JSON.stringify([...took].filter(([k]) => k === "Expand" || k === "Push"))); } catch { }
+    };
     u.voice = voice; u.lang = voice.lang; u.rate = 1.25;
     u.volume = Math.max(0, Math.min(100, prefs.soundVol ?? 60)) / 100;
     u.onerror = e => { if (e.error !== "interrupted" && e.error !== "canceled") { voiceBad = true; fallback?.(); } };

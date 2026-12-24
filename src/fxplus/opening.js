@@ -81,6 +81,17 @@ const kf = () => window.__fx?.keybindFunctions;
 let game = null, phase = -1, sent = 0, lastAt = -1, after = 0, measureAt = 0, pushed = false, setTen = false, hitMode = false;
 let spokeAt = -1;            // when the spoken cue for the coming send was said (-1 = not yet)
 const pHist = [];            // recent [t, wait progress], to tell how soon the send is due
+const outHist = [];          // recent [t, troops still out expanding], to tell when they run out
+// seconds until the troops out expanding are used up (or the empty land next to you is full), at the current pace
+function outEta(t, out, room) {
+    const last = outHist[outHist.length - 1];
+    if (last && out > last[1]) outHist.length = 0;                    // reinforced: start over
+    outHist.push([t, out]);
+    while (outHist.length > 1 && t - outHist[0][0] > 0.7) outHist.shift();
+    const [t0, out0] = outHist[0], rate = t - t0 >= 0.25 ? (out0 - out) / (t - t0) : 0;
+    return rate > 0 ? Math.min(out, Math.max(room, 0)) / rate : Infinity;
+}
+let roomAt = 0, roomOut = 0; // empty land is measured once a second: troops out at that moment
 
 setInterval(() => {
     const el = document.getElementById("fxp-expand");
@@ -99,7 +110,7 @@ setInterval(() => {
             if (!on) game = null;
             return;
         }
-        if (game !== G) { game = G; spokeAt = -1; pHist.length = 0; phase = -1; sent = G.attacksBy?.[me] || 0; lastAt = -1; after = 0; measureAt = 0; pushed = false; setTen = false; hitMode = false; }
+        if (game !== G) { game = G; spokeAt = -1; pHist.length = outHist.length = 0; phase = -1; sent = G.attacksBy?.[me] || 0; lastAt = -1; after = 0; measureAt = 0; pushed = false; setTen = false; hitMode = false; }
 
         // attack % for this step
         const i = PLAN.findIndex(([a, b]) => t >= a && t < b);
@@ -114,7 +125,7 @@ setInterval(() => {
         const MAXGAP = maxGapAt(t);
         // your sends: note when, then (a moment later, once the troops have left) how many you kept
         const nowSent = G.attacksBy?.[me] || 0, bal = C.balances()?.[me] || 0;
-        if (nowSent > sent) { spokeAt = -1; pHist.length = 0; sent = nowSent; lastAt = t; after = 0; measureAt = performance.now() + 300; if (t >= PUSH) pushed = true; }
+        if (nowSent > sent) { spokeAt = -1; pHist.length = outHist.length = 0; sent = nowSent; lastAt = t; after = 0; measureAt = performance.now() + 300; if (t >= PUSH) pushed = true; }
         if (measureAt && performance.now() >= measureAt) { after = Math.max(1, bal); measureAt = 0; }
         const REGROW = regrowAt(t), regrown = lastAt >= 0 && !measureAt && after > 0 && (bal >= after * REGROW || t - lastAt >= MAXGAP);
         let due, push = false;
@@ -125,11 +136,15 @@ setInterval(() => {
         else due = true;                                                         // 50–60 s: keep sending
         // no empty land left next to you after the land grab: nothing to cue (the target box shows who to attack)
         due = due && !!(G.expand || (t >= ATTACK_FROM && target));
-        // your last expansion still has troops out: those earn no interest, so wait until it's nearly spent
+        // your last expansion still has troops out: never cue another one until they are used up (12-24)
         const pctNow = (i >= 0 ? PLAN[i][2] : 10) / 100, out = C.expandingTroops(me);
-        const room = (G.emptyLand?.nextToMe || 0) * C.NEUTRAL_COST;          // troops it takes to fill the empty land next to you
-        const busy = G.expand && out > 0 && out >= room;
-        if (busy && !push) due = false;
+        const busy = !!G.expand && !G.preferAttack && C.expanding(me);
+        if (G.emptyLand && G.emptyLand.at !== roomAt) { roomAt = G.emptyLand.at; roomOut = out; }
+        // troops it takes to fill the empty land next to you, less what was used since it was measured
+        const room = (G.emptyLand?.nextToMe || 0) * C.NEUTRAL_COST - Math.max(0, roomOut - out);
+        const spentIn = busy ? outEta(t, out, room) : 0;
+        if (!busy) outHist.length = 0;
+        if (busy) due = false;
 
         // big prompt
         const key = (prefs.expandKey || "E").toUpperCase(), pctCue = hitMode ? EARLY_HIT : i >= 0 ? PLAN[i][2] : 10, mv = tracker.nextMove(), what = G.expand && !G.preferAttack ? "expand" : mv.kind === "boat" ? `boat to ${mv.boat.name}` : G.bestTarget == null ? "attack" : `attack ${C.nameOf(G.bestTarget)}${C.isBot(G.bestTarget) ? " (bot)" : ""}`;
@@ -141,24 +156,27 @@ setInterval(() => {
         else if (busy) showCue("wait", "WAIT", `still expanding · ${C.fmt(out)} out`, null);
         else if (after > 0) showCue("wait", "WAIT", `troops growing`, waitProgress(t, lastAt, bal, after));
         else showCue("wait", "WAIT", "", null);
-        // spoken cue ("Expand now" / "Attack Bob now" / "Boat to Bob now"): it starts early so its LAST word lands on
+        // spoken cue ("Expand" / "Attack Bob now" / "Boat to Bob now"): it starts early so its LAST word lands on
         // the moment to send. The time left comes from how fast the wait is filling up.
         {
             const who = G.bestTarget == null ? "" : " " + C.nameOf(G.bestTarget);
-            const line = `${push ? "Push" : G.expand && !G.preferAttack ? "Expand" : mv.kind === "boat" ? `Boat to ${mv.boat.name}` : `Attack${who}`} now`;
+            const line = G.expand && !G.preferAttack ? "Expand" : push ? "Push" : `${mv.kind === "boat" ? `Boat to ${mv.boat.name}` : `Attack${who}`} now`;
             let eta = Infinity;
-            if (!due && !busy && !open && (G.expand || (t >= ATTACK_FROM && target))) {
+            if (!due && !open && (G.expand || (t >= ATTACK_FROM && target))) {
                 if (lastAt < 0) eta = FIRST - t;
-                else if (after > 0 && t < 50) {
+                else if (after > 0 && t >= 50) eta = 0;
+                else if (after > 0) {
                     const p = waitProgress(t, lastAt, bal, after), old = pHist[0];
                     pHist.push([t, p]);
                     while (pHist.length > 1 && t - pHist[0][0] > 0.6) pHist.shift();
-                    if (old && t - old[0] >= 0.25 && p > old[1]) eta = (1 - p) * (t - old[0]) / (p - old[1]);
+                    if (p >= 1) eta = 0;
+                    else if (old && t - old[0] >= 0.25 && p > old[1]) eta = (1 - p) * (t - old[0]) / (p - old[1]);
                 }
+                eta = Math.max(eta, spentIn);                                                      // both: troops regrown, last send used up
             } else pHist.length = 0;
             if (due) { if (spokeAt < 0) { spokeAt = t; window.__crimsonSfx?.("ping", 0, line, true); } }
             else if (spokeAt >= 0) { if (t - spokeAt > 2.5) spokeAt = -1; }                    // said it, the moment passed without a send
-            else if (eta <= (window.__crimsonSayLead?.(line) ?? 0.8) && window.__crimsonSay?.(line)) spokeAt = t;
+            else if (eta <= (window.__crimsonSayLead?.(line) ?? 0.8) + 0.05 && window.__crimsonSay?.(line)) spokeAt = t;
         }
         if (!el) return;
         if (due) {

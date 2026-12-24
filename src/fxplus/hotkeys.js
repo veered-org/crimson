@@ -6,7 +6,7 @@ import tracker from "./tracker.js";
 import { prefs } from "./prefs.js";
 
 let flashT = 0;
-function flash(text, ok) {
+export function flash(text, ok) {
     const el = document.getElementById("fxp-expand");
     if (!el) return;
     clearTimeout(flashT);
@@ -95,6 +95,19 @@ export function expandOrAttack() {
     if (WAIT_TEXT[now.kind]) onBestTick(act, WAIT_TEXT[now.kind]); else act();
 }
 window.__crimsonAttackBest = attackBestTarget;
+
+// Space attacks the best target (nobody to attack: same as the expand key). In a game it never reaches the page's
+// buttons: after a click on the dashboard icon that button kept the focus, and Space pressed it again.
+const typing = t => !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable);
+const spaceTaken = e => e.key !== " " || e.ctrlKey || e.metaKey || e.altKey || window.__crimsonKeyListening || typing(e.target) || !C.inGame();
+document.addEventListener("keydown", e => {
+    if (spaceTaken(e)) return;
+    if (prefs.expandKey === " " || prefs.attackKey === " " || window.__fx?.settings?.attackPercentageKeybinds?.some(k => k.key === " ")) return;
+    e.preventDefault(); e.stopPropagation();
+    if (e.repeat || C.isSpawnPhase() || C.isReplay() || !C.alive(C.me())) return;
+    if (!attackBestTarget()) expandOrAttack();
+}, true);
+document.addEventListener("keyup", e => { if (!spaceTaken(e)) e.preventDefault(); }, true);   // Firefox clicks buttons on key up
 
 document.addEventListener("keydown", e => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;

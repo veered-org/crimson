@@ -204,7 +204,7 @@ function onBoatLand(player, troops, target, px) {
 // piece of empty land you don't touch. Then the best one for E: usually a weak bot.
 const BOAT_SECS = 14, BOAT_PX = 130;
 let seaSeen = null, seaQ = null, seaDist = null;
-function scanShores(me) {
+function scanShores(me, maxPx = BOAT_PX) {
     const d = C.pixels(), v = C.view(), coast = window.__fxCoast?.(me);
     if (!d || !v || !coast?.length) return null;
     const N = v.w * v.h, off = [-v.w, 1, v.w, -1], found = new Map();
@@ -220,7 +220,7 @@ function scanShores(me) {
         for (const o of off) {
             const q = c + o, f = q * 4;
             if (q < 0 || q >= N) continue;
-            if (C.isWater(d, f)) { if (s < BOAT_PX && !seaSeen[q]) { seaSeen[q] = 1; seaDist[q] = s + 1; seaQ[tail++] = q; } continue; }
+            if (C.isWater(d, f)) { if (s < maxPx && !seaSeen[q]) { seaSeen[q] = 1; seaDist[q] = s + 1; seaQ[tail++] = q; } continue; }
             let key = null;
             if (C.isOwned(d, f)) { const p = C.ownerOf(d, f); if (p !== me) key = p; }
             else if (C.isNeutral(d, f) && el) { const id = el.cell[((q / v.w / el.k) | 0) * el.gw + (((q % v.w) / el.k) | 0)]; if (id > 0) key = "e" + id; }
@@ -261,6 +261,21 @@ function findBoat(me, bal, land) {
         if (boatOk(c) && (!best || c.score > best.score)) best = c;
     }
     G.boat = best;
+}
+// Empty islands a boat can reach (about 25 s of sailing), nearest first: [{ px, steps, size, cells }]. For the R key.
+const ISLAND_PX = 240, ISLAND_MIN = 60;
+function emptyIslands() {
+    const me = C.me();
+    if (!G || !window.__fxCanBoat?.(me)) return [];
+    const el = G.emptyLand = analyzeEmptyLand(me), found = el && scanShores(me, ISLAND_PX);
+    if (!found) return [];
+    const size = new Map(), mine = new Set(el.touching);
+    for (const id of el.cell) if (id > 0) size.set(id, (size.get(id) || 0) + el.k * el.k);
+    const W = C.view().w, idAt = px => el.cell[((px / W / el.k) | 0) * el.gw + (((px % W) / el.k) | 0)];
+    return [...found].filter(([key]) => typeof key === "string").map(([key, f]) => ({ ...f, id: +key.slice(1) }))
+        .filter(x => !mine.has(x.id) && size.get(x.id) >= ISLAND_MIN)
+        .map(x => ({ ...x, size: size.get(x.id), has: px => idAt(px) === x.id }))
+        .sort((a, b) => a.steps - b.steps);
 }
 // still held by the same owner, and nothing of yours on the way there already
 function boatOk(b) {
@@ -372,9 +387,10 @@ function analyzeEmptyLand(me) {
         comps.push({ id, px: size * k * k, x: (sx / size) * k, y: (sy / size) * k, touchesMe });
     }
     const total = comps.reduce((s, c) => s + c.px, 0);
+    const touching = comps.filter(c => c.touchesMe).map(c => c.id);
     const nextToMe = comps.filter(c => c.touchesMe).reduce((s, c) => s + c.px, 0);
     comps.sort((a, b) => b.px - a.px);
-    return { k, gw, gh, cell, mine, comps: comps.filter(c => c.px >= 64 * k * k || c.touchesMe).slice(0, 40), total, nextToMe, at: Date.now() };
+    return { k, gw, gh, cell, mine, comps: comps.filter(c => c.px >= 64 * k * k || c.touchesMe).slice(0, 40), total, nextToMe, touching, at: Date.now() };
 }
 
 /* ---------- timers & recommendations ---------- */
@@ -514,9 +530,9 @@ function buildRecommendations() {
     // expansion into empty land
     const el = G.emptyLand, nextToMe0 = el?.nextToMe ?? 0;
     // a few stray pixels of empty land (behind water, inside your border) don't count as room to expand;
-    // from 40 s it has to be worth it (8% of your land), else it's time to attack players. The game's own check decides
+    // from 45 s it has to be worth it (8% of your land), else it's time to attack players. The game's own check decides
     // whether there is anything to expand into at all.
-    const tNow = nowSec(), minRoom = tNow >= 40 ? Math.max(60, 0.08 * (land || 0)) : Math.max(40, 0.01 * (land || 0));
+    const tNow = nowSec(), minRoom = tNow >= 45 ? Math.max(60, 0.08 * (land || 0)) : Math.max(20, 0.005 * (land || 0));
     const nextToMe = nextToMe0 >= minRoom && C.canExpand(me) !== false ? nextToMe0 : 0;
     G.expand = null;
     if (nextToMe > 0) {
@@ -574,10 +590,10 @@ function buildRecommendations() {
         if (ranked[0]) G.bestTarget = ranked[0].n.p;
     }
 
-    // a weak bot next to you costs about as much per px as empty land (2) and doesn't run out: from 40 s, hit it
+    // a weak bot next to you costs about as much per px as empty land (2) and doesn't run out: from 45 s, hit it
     // instead of expanding into what's left (bots take land from you, empty land doesn't, so this also clears a threat)
     G.preferAttack = false;
-    if (nowSec() >= 40) {
+    if (nowSec() >= 45) {
         const bot = targets.filter(n => C.isBot(n.p) && n.border >= 3 && n.den <= 1.5 * C.NEUTRAL_COST && n.bal < bal)
             .sort((a, b) => a.den - b.den || b.border - a.border)[0];
         if (bot && (!G.expand || (G.emptyLand?.nextToMe || 0) < 0.25 * (land || 1))) { G.bestTarget = bot.p; G.preferAttack = true; }
@@ -1008,5 +1024,5 @@ setInterval(() => {
     } catch (e) { console.error("[fxplus]", e); }
 }, 250);
 
-export const tracker = { onAttack, onBoat, onBoatLand, nextMove, alreadyHitting: p => !!G && alreadyHitting(p), noteSent, allInNow, onUpdate, current, history, lastGameReport, spawnMemory, tps: () => tps };
+export const tracker = { onAttack, onBoat, onBoatLand, nextMove, emptyIslands, alreadyHitting: p => !!G && alreadyHitting(p), noteSent, allInNow, onUpdate, current, history, lastGameReport, spawnMemory, tps: () => tps };
 export default tracker;

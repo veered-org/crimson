@@ -5,6 +5,7 @@ import "./uiscale.js";
 import "./menu.js";
 import "./controls.js";
 import "./hotkeys.js";
+import "./autoboat.js";
 import "./emojibar.js";
 import "./topbar.js";
 import "./msgbox.js";

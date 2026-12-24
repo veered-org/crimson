@@ -232,7 +232,7 @@ function updateHud() {
         el.className = "xp " + (m.kind === "attack" || m.kind === "boat" ? "go" : m.kind === "wait" ? "wait" : "info");
         el.textContent = m.kind === "boat" ? `${k}boat to ${m.boat.name}` : m.kind === "attack" ? `${k}attack target` : m.kind === "wait" ? (m.boat ? "Boat: 30% or less" : "Attacking…") : "No empty land";
     }
-    else if (ex.now && C.expandingTroops(C.me()) > 0 && C.expandingTroops(C.me()) >= (G.emptyLand?.nextToMe || 0) * C.NEUTRAL_COST) { el.className = "xp wait"; el.textContent = `Expanding… ${C.fmt(C.expandingTroops(C.me()))} still out`; }
+    else if (ex.now && !G.preferAttack && C.expanding(C.me())) { el.className = "xp wait"; el.textContent = `Expanding… ${C.fmt(C.expandingTroops(C.me()))} still out`; }
     else if (ex.now && G.preferAttack && bt != null) { el.className = "xp go"; el.textContent = `${key ? key + " to attack " : "Attack "}${C.nameOf(bt)}`; }
     else if (ex.now) { el.className = "xp go"; el.textContent = key ? `${key} to expand now` : "Expand now"; }
     else { el.className = "xp wait"; el.textContent = `Expand in ${isFinite(ex.wait) ? C.fmtTime(ex.wait) : "a bit"}`; }
