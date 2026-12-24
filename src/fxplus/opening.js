@@ -1,4 +1,8 @@
 // Opening coach (first minute after spawn), copying the #1 opener of each of your games.
+//  12-24 (59 lobbies of 12+): level with the top 10% at 20 s, but 72% of their land by 30 s in big lobbies: they expand
+//  3.9 times in 20-30 s and 5.8 in 30-40 s, the coach's 2x regrowth wait allowed 2.6 and 2.8. How often mattered, size
+//  didn't. So from 20 s each expansion is cued as soon as the last one is used up, with no regrowth wait. Same sizes
+//  as before: offline (3 starts) that gave ~10% more land at 40-60 s, while 17% sends gave less land until 50 s.
 //  12-14 (40 games): your openings that started by 4.5 s ranked clearly better than the ones at 5–6.5 s, and across
 //  all players 3.5–5.5 s is the best start. The press lands 0.3–1 s after the cue, so the cue moved from 5 s to 3 s.
 //  12-13 (big lobbies, 80+ players): the top 10% there send ~27–35% at ~2.2× regrowth until 30 s, then ~1.3×
@@ -23,16 +27,18 @@ import { prefs } from "./prefs.js";
 import { expandOrAttack } from "./hotkeys.js";
 
 const PLAN = [[0, 10, 30], [10, 20, 32], [20, 40, 32], [40, 45, 24], [45, 50, 12], [50, 60, 12]];   // [from s, to s, attack %]
-const FIRST = 3, PUSH = 999, EARLY_HIT = 15, ATTACK_FROM = 25;
+const FIRST = 3, PUSH = 999, EARLY_HIT = 15, ATTACK_FROM = 25, QUICK = 20, MIN_GAP = 0.8;
 const regrowAt = t => t < 30 ? 2.0 : t < 40 ? 1.3 : 1.15;
 const maxGapAt = t => t < 30 ? 5 : 2.5;
 // How far along the wait for the next send is (0-1), from the same rules that fire the cue: troops regrown to the target,
 // or the longest gap, whichever comes first. So it reaches 100% exactly when the cue says go.
-function waitProgress(t, lastAt, bal, after) {
+function waitProgress(t, lastAt, bal, after, expand) {
+    if (expand && t >= QUICK) return Math.max(0, Math.min(1, (t - lastAt) / MIN_GAP));             // only the troops still out hold it back
     const reg = regrowAt(t), grown = (bal / after - 1) / (reg - 1);
     let goAt = lastAt + maxGapAt(t);
     if (goAt > 30 && t < 30) goAt = Math.max(30, lastAt + maxGapAt(30));                        // the gap gets shorter at 30 s
     for (const s of [30, 40]) if (t < s && bal >= after * regrowAt(s)) goAt = Math.min(goAt, s);  // and the regrowth target lower
+    if (expand) goAt = Math.min(goAt, Math.max(QUICK, lastAt + MIN_GAP));
     goAt = Math.min(goAt, 50);                                                                  // from 50 s on every moment is go
     const timed = (t - lastAt) / Math.max(0.1, goAt - lastAt);
     let p = Math.max(grown, timed);
@@ -82,16 +88,15 @@ let game = null, phase = -1, sent = 0, lastAt = -1, after = 0, measureAt = 0, pu
 let spokeAt = -1;            // when the spoken cue for the coming send was said (-1 = not yet)
 const pHist = [];            // recent [t, wait progress], to tell how soon the send is due
 const outHist = [];          // recent [t, troops still out expanding], to tell when they run out
-// seconds until the troops out expanding are used up (or the empty land next to you is full), at the current pace
-function outEta(t, out, room) {
+// seconds until the troops out expanding are used up at the current pace
+function outEta(t, out) {
     const last = outHist[outHist.length - 1];
     if (last && out > last[1]) outHist.length = 0;                    // reinforced: start over
     outHist.push([t, out]);
     while (outHist.length > 1 && t - outHist[0][0] > 0.7) outHist.shift();
     const [t0, out0] = outHist[0], rate = t - t0 >= 0.25 ? (out0 - out) / (t - t0) : 0;
-    return rate > 0 ? Math.min(out, Math.max(room, 0)) / rate : Infinity;
+    return rate > 0 ? out / rate : Infinity;
 }
-let roomAt = 0, roomOut = 0; // empty land is measured once a second: troops out at that moment
 
 setInterval(() => {
     const el = document.getElementById("fxp-expand");
@@ -122,12 +127,12 @@ setInterval(() => {
             kf()?.setAbsolute?.((hitNow ? EARLY_HIT : PLAN[i][2]) / 100);
             kf()?.repaintAttackPercentageBar?.();
         }
-        const MAXGAP = maxGapAt(t);
+        const MAXGAP = maxGapAt(t), growing = !!G.expand && !G.preferAttack;
         // your sends: note when, then (a moment later, once the troops have left) how many you kept
         const nowSent = G.attacksBy?.[me] || 0, bal = C.balances()?.[me] || 0;
         if (nowSent > sent) { spokeAt = -1; pHist.length = outHist.length = 0; sent = nowSent; lastAt = t; after = 0; measureAt = performance.now() + 300; if (t >= PUSH) pushed = true; }
         if (measureAt && performance.now() >= measureAt) { after = Math.max(1, bal); measureAt = 0; }
-        const REGROW = regrowAt(t), regrown = lastAt >= 0 && !measureAt && after > 0 && (bal >= after * REGROW || t - lastAt >= MAXGAP);
+        const REGROW = regrowAt(t), regrown = lastAt >= 0 && !measureAt && after > 0 && ((growing && t >= QUICK) || bal >= after * REGROW || t - lastAt >= MAXGAP);
         let due, push = false;
         if (lastAt < 0) due = t >= FIRST;                                        // first send
         else if (t < 10) due = false;                                            // one send before 10 s
@@ -139,10 +144,7 @@ setInterval(() => {
         // your last expansion still has troops out: never cue another one until they are used up (12-24)
         const pctNow = (i >= 0 ? PLAN[i][2] : 10) / 100, out = C.expandingTroops(me);
         const busy = !!G.expand && !G.preferAttack && C.expanding(me);
-        if (G.emptyLand && G.emptyLand.at !== roomAt) { roomAt = G.emptyLand.at; roomOut = out; }
-        // troops it takes to fill the empty land next to you, less what was used since it was measured
-        const room = (G.emptyLand?.nextToMe || 0) * C.NEUTRAL_COST - Math.max(0, roomOut - out);
-        const spentIn = busy ? outEta(t, out, room) : 0;
+        const spentIn = busy ? outEta(t, out) : 0;
         if (!busy) outHist.length = 0;
         if (busy) due = false;
 
@@ -154,7 +156,7 @@ setInterval(() => {
         else if (lastAt < 0) showCue("wait", "WAIT", `first send in ${Math.max(0, FIRST - t).toFixed(1)} s`, t / FIRST);
         else if (t < 10) showCue("wait", "WAIT", `next send in ${Math.max(0, 10 - t).toFixed(1)} s`, (t - lastAt) / Math.max(0.1, 10 - lastAt));
         else if (busy) showCue("wait", "WAIT", `still expanding · ${C.fmt(out)} out`, null);
-        else if (after > 0) showCue("wait", "WAIT", `troops growing`, waitProgress(t, lastAt, bal, after));
+        else if (after > 0) showCue("wait", "WAIT", `troops growing`, waitProgress(t, lastAt, bal, after, growing));
         else showCue("wait", "WAIT", "", null);
         // spoken cue ("Expand" / "Attack Bob now" / "Boat to Bob now"): it starts early so its LAST word lands on
         // the moment to send. The time left comes from how fast the wait is filling up.
@@ -166,7 +168,7 @@ setInterval(() => {
                 if (lastAt < 0) eta = FIRST - t;
                 else if (after > 0 && t >= 50) eta = 0;
                 else if (after > 0) {
-                    const p = waitProgress(t, lastAt, bal, after), old = pHist[0];
+                    const p = waitProgress(t, lastAt, bal, after, growing), old = pHist[0];
                     pHist.push([t, p]);
                     while (pHist.length > 1 && t - pHist[0][0] > 0.6) pHist.shift();
                     if (p >= 1) eta = 0;
@@ -189,7 +191,7 @@ setInterval(() => {
             // between sends (up to 50 s): how close the next send is
             if (busy) el.dataset.cuewait = `Expanding… ${C.fmt(out)} still out`;
             else if (lastAt < 0 && t < FIRST && G.expand) el.dataset.cuewait = `First send in ${(FIRST - t).toFixed(1)} s`;
-            else if (t < 50 && lastAt >= 0 && after > 0 && G.expand) el.dataset.cuewait = `Next send: ${Math.min(99, Math.floor(100 * waitProgress(t, lastAt, bal, after)))}%`;
+            else if (t < 50 && lastAt >= 0 && after > 0 && G.expand) el.dataset.cuewait = `Next send: ${Math.min(99, Math.floor(100 * waitProgress(t, lastAt, bal, after, growing)))}%`;
             else delete el.dataset.cuewait;
         }
         // write it now rather than at the panel's next update, so the box and the big prompt never disagree
