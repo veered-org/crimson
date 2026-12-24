@@ -63,20 +63,23 @@ const clean = t => String(t).replace(/×/g, " times ").replace(/%/g, " percent")
 // the moment to act starts that much early
 const TOOK_KEY = "crimson_say_secs";
 const took = new Map((() => { try { return JSON.parse(localStorage.getItem(TOOK_KEY) || "[]"); } catch { return []; } })());
-let current = null;
+let current = null, again = "";       // again = a line that must be heard but was cut off by a cue: said right after it
 export function sayLead(text) {
     text = clean(text);
     return took.get(text) ?? 0.35 + 0.055 * text.length;
 }
-function speak(text, urgent, fallback) {
+function speak(text, urgent, fallback, keep) {
     text = clean(text);
     if (!text || !synth || voiceBad || !voice) return false;
-    if (urgent) { if (current) current.cut = true; synth.cancel(); }
+    if (keep) again = "";                                    // a newer line of this kind replaces the old one
+    if (urgent) { if (current && !current.over) { current.cut = true; if (current.keep && !keep) again = current.text; } synth.cancel(); }
     else if (synth.pending) return true;
     const u = new SpeechSynthesisUtterance(text), t0 = performance.now();
-    current = u;
+    current = u; u.keep = keep;
     u.onend = () => {
+        u.over = true;
         if (u.cut) return;
+        if (again) { const line = again; again = ""; speak(line, false, null, true); }
         took.set(text, Math.max(0.3, Math.min(2.5, (performance.now() - t0) / 1000)));
         // kept between games for the fixed short lines, so the first cue of a game is on time too
         try { localStorage.setItem(TOOK_KEY, JSON.stringify([...took].filter(([k]) => k === "Expand" || k === "Push"))); } catch { }
@@ -105,6 +108,8 @@ export function say(text) {
     try { return !!(prefs.sounds && prefs.voice !== false && speak(text, true)); } catch { return false; }
 }
 window.__crimsonSay = say;
+/** say a line that must be heard: if a cue cuts it off, it is said again after the cue */
+window.__crimsonTell = text => { try { return !!(prefs.sounds && prefs.voice !== false && speak(text, true, null, true)); } catch { return false; } };
 window.__crimsonSayLead = sayLead;
 
 tracker.onUpdate(ev => {
