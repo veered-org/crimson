@@ -4,6 +4,7 @@ import tracker from "./tracker.js";
 import scouting from "./scouting.js";
 import rating from "./rating.js";
 import { prefs } from "./prefs.js";
+import { mouse, ownerAt } from "./mouse.js";
 import { colorOf } from "./leaderboard.js";
 
 const base = document.getElementById("canvasA");
@@ -22,17 +23,6 @@ let target = null;
 const pings = [];   // { p, at }
 
 // team ping: T (or Alt+click) on an enemy sends 💥 onto them for everyone to see
-let mouse = { x: -1, y: -1 };
-document.addEventListener("pointermove", e => { mouse = { x: e.clientX, y: e.clientY }; }, true);
-function ownerAt(cx, cy) {
-    const v = C.view(), d = C.pixels(), base = document.getElementById("canvasA");
-    if (!v || !d || !base) return -1;
-    const r = base.getBoundingClientRect(), k = base.width / Math.max(1, r.width);
-    const mx = Math.floor(((cx - r.left) * k + v.ox) / v.s), my = Math.floor(((cy - r.top) * k + v.oy) / v.s);
-    if (mx < 0 || my < 0 || mx >= v.w || my >= v.h) return -1;
-    const fP = (my * v.w + mx) * 4;
-    return C.isOwned(d, fP) ? C.ownerOf(d, fP) : -1;
-}
 // humans (not you, not the target) whose land touches player t
 function neighborsOf(t) {
     const v = C.view(), d = C.pixels(), b = C.borders(t);

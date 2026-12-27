@@ -24,7 +24,7 @@ function render() {
     }
     if (prefs.expandKey) rows.push([prefs.expandKey.toUpperCase(), "Expand; no empty land → attack best target, or boat to a weak bot"]);
     if (prefs.attackKey) rows.push([prefs.attackKey.toUpperCase(), "Attack the best target"]);
-    rows.push(["Space", "Attack now: best target next to you"]);
+    rows.push(["Space", "Attack what is under your mouse (by boat if it is not next to you) · mouse on your own land or water: best target next to you"]);
     rows.push(["R", "Small (0.1%) boats to nearby empty islands, one every 1–6 s · R again stops"]);
     rows.push(["V", "Hold: strength view (red weak → green strong)"]);
     rows.push(["T", "Enemy under your mouse: send 🎯 \"attack them\" to every human around them (not to them) · also Alt+click"]);

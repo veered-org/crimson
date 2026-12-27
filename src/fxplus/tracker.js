@@ -301,6 +301,27 @@ function attackTarget() {
     return list[0]?.p ?? null;
 }
 
+/** your land touches p's land right now */
+const touches = p => !!analyzeBorder(C.me())?.shared.has(p);
+/** the empty land at pixel px is connected by land to yours */
+function touchesEmpty(px) {
+    const d = C.pixels(), v = C.view(), me = C.me();
+    if (!d || !v || !C.isNeutral(d, px * 4)) return false;
+    const W = v.w, N = W * v.h, off = [1, -1, W, -W], seen = new Uint8Array(N), queue = new Int32Array(N);
+    let head = 0, tail = 0;
+    seen[px] = 1; queue[tail++] = px;
+    while (head < tail) {
+        const c = queue[head++];
+        for (const o of off) {
+            const q = c + o;
+            if (q < 0 || q >= N || seen[q]) continue;
+            if (C.isOwned(d, q * 4)) { if (C.ownerOf(d, q * 4) === me) return true; }
+            else if (C.isNeutral(d, q * 4)) { seen[q] = 1; queue[tail++] = q; }
+        }
+    }
+    return false;
+}
+
 /** what the expand / attack key would do right now: { kind: "expand" | "attack" | "boat" | "wait" | "none", p, boat } */
 function nextMove() {
     if (!G) return { kind: "none" };
@@ -1036,5 +1057,5 @@ setInterval(() => {
     } catch (e) { console.error("[fxplus]", e); }
 }, 250);
 
-export const tracker = { onAttack, onBoat, onBoatLand, nextMove, attackTarget, emptyIslands, alreadyHitting: p => !!G && alreadyHitting(p), noteSent, allInNow, onUpdate, current, history, lastGameReport, spawnMemory, tps: () => tps };
+export const tracker = { onAttack, onBoat, onBoatLand, nextMove, attackTarget, touches, touchesEmpty, emptyIslands, alreadyHitting: p => !!G && alreadyHitting(p), noteSent, allInNow, onUpdate, current, history, lastGameReport, spawnMemory, tps: () => tps };
 export default tracker;

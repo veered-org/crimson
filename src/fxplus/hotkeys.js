@@ -4,6 +4,7 @@
 import * as C from "./core.js";
 import tracker from "./tracker.js";
 import { prefs } from "./prefs.js";
+import { underMouse } from "./mouse.js";
 
 let flashT = 0;
 export function flash(text, ok) {
@@ -96,7 +97,29 @@ export function expandOrAttack() {
 }
 window.__crimsonAttackBest = attackBestTarget;
 
-// Space attacks at once, every press (no wait for the payout); no enemy next to you: same as the expand key. In a game it never reaches the page's
+function attackPlayer(p) {
+    window.__fxAttack(p);
+    tracker.noteSent(p);
+    flash(`Attacking ${C.nameOf(p)}`, true);
+}
+// Attack what the mouse points at: an enemy next to you by land, one farther away by boat; empty land the same way.
+// true = the press is used up, also when that spot can't be attacked (never send troops at somebody else instead).
+// false = the mouse is on nothing to attack (your own land, water, a panel).
+function attackUnderMouse() {
+    const at = underMouse(), me = C.me();
+    if (!at || at.p === me) return false;
+    const name = at.empty ? "empty land" : C.nameOf(at.p);
+    if (!at.empty && C.allied(at.p, me)) { flash(`${name} is on your team`, false); return true; }
+    if (!at.empty && C.pact(at.p)) { flash(`Pact with ${name}`, false); return true; }
+    if (!at.empty && tracker.touches(at.p)) { attackPlayer(at.p); return true; }
+    if (at.empty && tracker.touchesEmpty(at.px)) { expandNow(); return true; }
+    if (window.__fxCanBoat?.(me) && boatNow({ px: at.px, p: at.empty ? -1 : at.p, name })) return true;
+    flash(`No way to ${name} right now`, false);
+    return true;
+}
+
+// Space attacks what is under the mouse, at once, every press (no wait for the payout). Mouse on nothing to attack: the best
+// enemy next to you; none there: same as the expand key. In a game it never reaches the page's
 // buttons: after a click on the dashboard icon that button kept the focus, and Space pressed it again.
 const typing = t => !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable);
 const spaceTaken = e => e.key !== " " || e.ctrlKey || e.metaKey || e.altKey || window.__crimsonKeyListening || typing(e.target) || !C.inGame();
@@ -105,11 +128,11 @@ document.addEventListener("keydown", e => {
     if (prefs.expandKey === " " || prefs.attackKey === " ") return;
     e.preventDefault(); e.stopPropagation();
     if (e.repeat || C.isSpawnPhase() || C.isReplay() || !C.alive(C.me())) return;
+    if (!window.__fxAttack) return expandOrAttack();
+    if (attackUnderMouse()) return;
     const p = tracker.attackTarget();
-    if (p == null || !window.__fxAttack) return expandOrAttack();
-    window.__fxAttack(p);
-    tracker.noteSent(p);
-    flash(`Attacking ${C.nameOf(p)}`, true);
+    if (p == null) return expandOrAttack();
+    attackPlayer(p);
 }, true);
 document.addEventListener("keyup", e => { if (!spaceTaken(e)) e.preventDefault(); }, true);   // Firefox clicks buttons on key up
 
