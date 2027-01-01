@@ -51,6 +51,9 @@ window.__fxAtkData = {
 		return ae.gy(p, i)
 	}
 };
+window.__fxFill = function(p) {
+	return [ad.aOO[p], ad.aOP[p], ad.aOQ[p]]
+};
 window.__fxBoat = function(px) {
 	return !!bQ.iN.iO(aE.fV, px) && (bB.iD.iP(aS.iH(), bR.gN[7]), !0)
 };
@@ -12610,6 +12613,11 @@ function dV() {
 		}
 		aed(iu, ev, eT, 1.5 * Math.PI), aee(iu, ev, eT)
 	}, this.zq = function() {
+		aE.il || aE.oF || window.__fxPieFfa && window.__fxPieFfa(zr, {
+			x: bf.gap,
+			bottom: aS.fu - bf.gap,
+			top: aDY + 2 * bf.gap
+		});
 		aE.il && (window.__fxPie && !aE.oF && window.__fxPie(zr, {
 			land: a7N,
 			n: aE.a1t,
