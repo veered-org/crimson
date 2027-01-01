@@ -3,6 +3,7 @@
 import * as C from "./core.js";
 import scouting from "./scouting.js";
 import gamelog from "./gamelog.js";
+import { snapLand, buildStory } from "./story.js";
 
 const HISTORY_KEY = "fxp_history";
 const listeners = new Set();
@@ -13,9 +14,11 @@ let lastState = 0;
 let tps = 1000 / 56;        // ticks per second, re-measured live
 let tpsRef = null;
 let lastReport = null;
+let lastStory = null;         // the end-of-game story (map frames are big: kept in memory only, never saved)
 
 export const current = () => G;
 export const lastGameReport = () => lastReport;
+export const story = () => lastStory;
 
 // spawn memory: where you started on each map and how it went
 const SPAWN_KEY = "crimson_spawns";
@@ -48,7 +51,7 @@ function newGame() {
         samples: [],               // {t, bal: Int32Array, land: Int32Array, rate, soft, attacking}
         attacksBy: new Uint32Array(n), attacksOnMe: new Uint32Array(n), troopsOnMe: new Float64Array(n),
         lastAttacker: new Int32Array(n).fill(-1), lastAttackAt: new Float64Array(n),
-        killedBy: new Int32Array(n).fill(-1), place: new Uint16Array(n),
+        killedBy: new Int32Array(n).fill(-1), deadAt: new Float64Array(n).fill(-1), place: new Uint16Array(n),
         peakLand: new Float64Array(n), aliveCount: 0,
         myLastAttackAt: -1e9, myDeathAt: null,
         feed: [], alerts: [], alertCooldown: new Map(),
@@ -322,6 +325,29 @@ function touchesEmpty(px) {
     return false;
 }
 
+// Who E goes for while you are already fighting a player: add to that fight, or open another one?
+// 1-1 (23,000 back-to-back sends in your 78 saved games, land 20 s later): adding to the same player beat opening a second
+// front on another player (about 9 points more land), most of all in even fights. Two exceptions did better than adding on:
+//  - a weak bot next door (handled after this: +26% land in even fights, against -1% for adding on);
+//  - when they are already well below you (under 80% of your troops), a player next door who is much thinner (+15% against +8%).
+// Bots are the other way round: a second send at the same bot adds little, so E moves on (alreadyHitting).
+// A correlation, not proof. Returns the player to hit, or null when you are in no fight.
+const FIGHT_SECS = 10;
+function mainFight(targets, bal) {
+    const t = nowSec(), me = C.me(), at = p => G.myHitAt?.[p] ?? -1e9;
+    const cur = targets.filter(n => !C.isBot(n.p) && (t - at(n.p) < FIGHT_SECS || (at(n.p) > 0 && C.attackingWith(me, n.p) > 0)))
+        .sort((a, b) => at(b.p) - at(a.p))[0];
+    if (!cur) return null;
+    if (cur.bal < 0.8 * bal) {
+        const thin = targets.filter(n => n.p !== cur.p && !C.isBot(n.p) && n.border >= 3 && n.bal < bal && n.den < 0.7 * cur.den)
+            .sort((a, b) => b.border / (1 + b.den) - a.border / (1 + a.den))[0];
+        if (thin) return thin.p;
+    }
+    return cur.p;
+}
+/** E would add troops to a fight you are already in (the panel says so) */
+const addingTo = p => p != null && !C.isBot(p) && alreadyHitting(p);
+
 /** what the expand / attack key would do right now: { kind: "expand" | "attack" | "boat" | "wait" | "none", p, boat } */
 function nextMove() {
     if (!G) return { kind: "none" };
@@ -331,7 +357,8 @@ function nextMove() {
     if (G.expand && !(t != null && G.preferAttack)) return { kind: "expand" };
     const joining = G.joinTarget?.p === t && nowSec() < G.joinTarget.until;
     const boat = G.boat && boatOk(G.boat) ? G.boat : null, tooBig = attackPct() > 0.305 && !!strongestNear(-1);
-    const better = t == null || (!G.preferAttack && !joining && !C.isBot(t) && (bals[t] > 0.8 * bals[me] || bals[t] / lands[t] > 2 * (1 + (boat?.den ?? 0))));
+    const weakBoat = !boat || boat.p < 0 || C.isBot(boat.p);            // a boat to another player is a second front: not while fighting one
+    const better = t == null || (!G.preferAttack && !joining && (t !== G.fight || weakBoat) && !C.isBot(t) && (bals[t] > 0.8 * bals[me] || bals[t] / lands[t] > 2 * (1 + (boat?.den ?? 0))));
     if (boat && better && !tooBig) return { kind: "boat", boat };
     if (t != null) return { kind: "attack", p: t };
     return G.botsBusy || boat ? { kind: "wait", boat } : { kind: "none" };
@@ -623,6 +650,15 @@ function buildRecommendations() {
         if (ranked[0]) G.bestTarget = ranked[0].n.p;
     }
 
+    // already fighting a player: stay on them (see mainFight)
+    G.fight = C.isZombie() ? null : mainFight(targets, bal);
+    if (G.fight != null) {
+        G.bestTarget = G.fight;
+        const at = recs.findIndex(r => r.text.startsWith("Best target:"));
+        if (at >= 0) recs.splice(at, 1);
+        recs.push({ level: "go", text: `${addingTo(G.fight) ? "Stay on" : "Next"}: ${G.names[G.fight]}. Adding to one fight usually takes more land than opening a second one.` });
+    }
+
     // a weak bot next to you costs about as much per px as empty land (2) and doesn't run out: from 45 s, hit it
     // instead of expanding into what's left (bots take land from you, empty land doesn't, so this also clears a threat)
     G.preferAttack = false;
@@ -735,6 +771,7 @@ function sample() {
             G.place[p] = Math.max(2, stillAlive + 1);
             const killer = (t - G.lastAttackAt[p] < 30) ? G.lastAttacker[p] : -1;
             G.killedBy[p] = killer;
+            G.deadAt[p] = t;
             if (killer === me && p !== me && !G.replay) listeners.forEach(fn => fn({ type: "kill", p }));
             if (p === me) {
                 G.myDeathAt = t;
@@ -825,6 +862,7 @@ function sample() {
                     c.overcommits.push({ t, left: bal[me], who: threat.name, theirs: threat.bal });
             }
         }
+        snapLand(G, t);
         if (!G.opening && t >= OPENING_SEC) G.opening = computeOpening();
         G.recs = buildRecommendations();
     }
@@ -1032,6 +1070,7 @@ function finishGame(reason) {
     if (!G.replay && G.spawnPos && G.mapKey && duration >= 30)
         saveSpawn(G.mapKey, { x: +G.spawnPos.x.toFixed(4), y: +G.spawnPos.y.toFixed(4), place: report.place, players: startPlayers, share: +report.peakShare.toFixed(4), won: !!won, t: G.startedAt });
     lastReport = report;
+    try { lastStory = G.replay ? null : buildStory(G, { last: li, totalLand, winner, won, report }); } catch (e) { lastStory = null; console.error("[crimson story]", e); }
     listeners.forEach(fn => fn({ type: "report", report }));
     G = null;
 }
@@ -1057,5 +1096,5 @@ setInterval(() => {
     } catch (e) { console.error("[fxplus]", e); }
 }, 250);
 
-export const tracker = { onAttack, onBoat, onBoatLand, nextMove, attackTarget, touches, touchesEmpty, emptyIslands, alreadyHitting: p => !!G && alreadyHitting(p), noteSent, allInNow, onUpdate, current, history, lastGameReport, spawnMemory, tps: () => tps };
+export const tracker = { onAttack, onBoat, onBoatLand, nextMove, attackTarget, touches, touchesEmpty, emptyIslands, addingTo, story, alreadyHitting: p => !!G && alreadyHitting(p), noteSent, allInNow, onUpdate, current, history, lastGameReport, spawnMemory, tps: () => tps };
 export default tracker;

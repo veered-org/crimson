@@ -5,6 +5,8 @@ import scouting from "./scouting.js";
 import gamelog from "./gamelog.js";
 import { prefs, setPref, prefLabels } from "./prefs.js";
 import { escapeHtml as esc } from "../utils.js";
+import { renderStory } from "./storyUI.js";
+import { narrate, hush } from "./sounds.js";
 
 const css = `
 #fxp-hud{position:fixed;right:10px;top:10px;width:154px;pointer-events:auto;z-index:20;font:12px Lexend,"Trebuchet MS",sans-serif;color:#eef;
@@ -43,7 +45,13 @@ const css = `
 #fxp-report h2{margin:0 0 10px;font-size:20px;font-weight:700;color:#fff}#fxp-report .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}
 #fxp-report .stat{background:rgba(255,255,255,.05);border:1px solid rgba(224,71,95,.2);border-radius:10px;padding:8px 10px;color:#c9b3b8;font-size:11.5px}#fxp-report .stat b{color:#fff}#fxp-report .stat b{display:block;font-size:16px}
 #fxp-report li{margin:4px 0}#fxp-report .go{color:#7dff9a}#fxp-report .warn,#fxp-report .mid{color:#ffd35c}#fxp-report .high{color:#ff7a6e}
-#fxp-report button{font:500 13px Lexend,sans-serif;color:#fff;background:linear-gradient(180deg,#E0475F,#8E0E24);border:1px solid #F28A9A;border-radius:10px;padding:6px 14px;cursor:pointer;margin-right:6px}#fxp-report button+button{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2)}#fxp-report h3{color:#E0475F;font-size:13px;letter-spacing:.06em;text-transform:uppercase;margin:12px 0 6px}
+#fxp-report button{font:500 13px Lexend,sans-serif;color:#fff;background:linear-gradient(180deg,#E0475F,#8E0E24);border:1px solid #F28A9A;border-radius:10px;padding:6px 14px;cursor:pointer;margin-right:6px}#fxp-report button+button{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2)}#fxp-report h3{color:#ff8fa1;font-size:13.5px;font-weight:600;margin:12px 0 6px}
+#fxp-report section[hidden]{display:none}#fxp-report .top{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:12px}#fxp-report .top h2{margin:0}
+#fxp-report .tabs{display:flex;gap:2px;padding:3px;border-radius:11px;background:rgba(0,0,0,.3)}#fxp-report .tabs button{all:unset;box-sizing:border-box;cursor:pointer;padding:4px 14px;border-radius:8px;font-size:12.5px;font-weight:500;color:#c9b3b8}
+#fxp-report .tabs button:hover{color:#fff}#fxp-report .tabs button.on{background:#a5142f;color:#fff}#fxp-report button:focus-visible{outline:2px solid #ffd640;outline-offset:2px}
+#fxp-report .coach{list-style:none;padding:0;max-height:330px;overflow:auto}#fxp-report .coach li{color:#f3e6e8;line-height:1.4;padding-left:16px;position:relative;margin:7px 0}#fxp-report .coach li:before{content:"";position:absolute;left:0;top:.45em;width:7px;height:7px;border-radius:50%;background:#aac4ff}
+#fxp-report .coach li.go:before{background:#7dff9a}#fxp-report .coach li.warn:before,#fxp-report .coach li.mid:before{background:#ffd35c}#fxp-report .coach li.high:before{background:#ff7a6e}
+#fxp-report .foot{margin-top:12px;display:flex;justify-content:flex-end;gap:6px}#fxp-report .foot button{margin:0;background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2)}#fxp-report .foot #fxp-rep-close{background:linear-gradient(180deg,#E0475F,#8E0E24);border-color:#F28A9A}
 `;
 const style = document.createElement("style");
 style.textContent = css;
@@ -230,7 +238,7 @@ function updateHud() {
     else if (!ex) {
         const m = tracker.nextMove(), k = key ? key + " to " : "";
         el.className = "xp " + (m.kind === "attack" || m.kind === "boat" ? "go" : m.kind === "wait" ? "wait" : "info");
-        el.textContent = m.kind === "boat" ? `${k}boat to ${m.boat.name}` : m.kind === "attack" ? `${k}attack target` : m.kind === "wait" ? (m.boat ? "Boat: 30% or less" : "Attacking…") : "No empty land";
+        el.textContent = m.kind === "boat" ? `${k}boat to ${m.boat.name}` : m.kind === "attack" ? (tracker.addingTo(m.p) ? `${k}add troops` : `${k}attack target`) : m.kind === "wait" ? (m.boat ? "Boat: 30% or less" : "Attacking…") : "No empty land";
     }
     else if (ex.now && !G.preferAttack && C.expanding(C.me())) { el.className = "xp wait"; el.textContent = `Expanding… ${C.fmt(C.expandingTroops(C.me()))} still out`; }
     else if (ex.now && G.preferAttack && bt != null) { el.className = "xp go"; el.textContent = `${key ? key + " to attack " : "Attack "}${C.nameOf(bt)}`; }
@@ -241,7 +249,7 @@ function updateHud() {
 tracker.onUpdate(ev => {
     if (ev.type === "alert" && prefs.alertsOnMap && prefs.alertLevel !== "off" && (prefs.alertLevel === "all" || ev.alert.level === "high")) toast(ev.alert);
     if (ev.type === "tick") { updateHud(); pushSnapshot(false); }
-    if (ev.type === "start") report.style.display = "none";
+    if (ev.type === "start") closeReport();
     if (ev.type === "report") { showReport(ev.report); post({ type: "report", data: ev.report }); sendStore(); updateHud(); pushSnapshot(true); }
 });
 setInterval(() => { if (!tracker.current()) { updateHud(); pushSnapshot(false); } }, 1500);
@@ -293,32 +301,44 @@ export function showWhatWins() {
     report.style.display = "block";
     $("fxp-rep-close").onclick = () => report.style.display = "none";
 }
+let playing = null;
+function closeReport() { playing?.stop(); playing = null; hush(); report.style.display = "none"; }
 function showReport(r) {
     if (r.replay || r.duration < 20) return;
     ensureAttached();
+    playing?.stop(); playing = null;
+    const s = tracker.story(), stat = (label, v) => `<div class="stat">${label}<b>${v}</b></div>`;
+    const tabs = [...(s ? [["story", "Story"]] : []), ["coach", "Coach"], ["stats", "Numbers"]];
     report.innerHTML = `
-      <h2>${r.won ? "🏆 You won" : (r.reason === "left" ? "You left: place " : "Game over: place ") + r.place + " of " + r.players}</h2>
-      <div class="cols"><div>
-      <div class="stats" style="margin-top:0">
-        <div class="stat">Time<b>${C.fmtTime(r.duration)}</b></div>
-        <div class="stat">Peak land<b>${C.fmt(r.peakLand)} px</b></div>
-        <div class="stat">Peak share<b>${(r.peakShare * 100).toFixed(1)}%</b></div>
-        <div class="stat">Peak troops<b>${C.fmt(r.peakTroops)}</b></div>
-        ${r.opening ? `<div class="stat">Opening<b>#${r.opening.rank} of ${r.opening.of}</b></div>` : ""}
-        <div class="stat">Kills<b>${r.kills.length}</b></div>
-        <div class="stat">${r.killedBy ? "Killed by" : "Attacks"}<b>${esc(r.killedBy ?? String(r.attacks))}</b></div>
-      </div>
-      ${openingCardHtml(r.openingCard)}
-      ${trendHtml(r)}
-      <details><summary style="cursor:pointer;margin-top:8px">What wins</summary>${whatWinsHtml()}</details>
-      </div><div>
-      <h3>Coach</h3>
-      <ul>${r.coach.map(n => `<li class="${n.level}">${esc(n.text)}</li>`).join("")}</ul>
-      </div></div>
-      <div style="margin-top:10px"><button id="fxp-rep-dash">Full report on dashboard</button><button id="fxp-rep-close">Close</button></div>`;
+      <div class="top"><h2>${r.won ? "🏆 You won" : (r.reason === "left" ? "You left: place " : "Game over: place ") + r.place + " of " + r.players}</h2>
+        <div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" data-tab="${k}">${l}</button>`).join("")}</div></div>
+      ${s ? `<section data-tab="story"></section>` : ""}
+      <section data-tab="coach"><div class="cols"><div><h3>Coach</h3><ul class="coach">${r.coach.map(n => `<li class="${n.level}">${esc(n.text)}</li>`).join("")}</ul></div>
+        <div>${openingCardHtml(r.openingCard) || "<h3>Opening</h3><p>Shown for games with at least 3 players.</p>"}</div></div></section>
+      <section data-tab="stats"><div class="cols"><div><h3>This game</h3><div class="stats">
+        ${stat("Time", C.fmtTime(r.duration))}${stat("Peak land", C.fmt(r.peakLand) + " px")}${stat("Peak share", (r.peakShare * 100).toFixed(1) + "%")}
+        ${stat("Peak troops", C.fmt(r.peakTroops))}${r.opening ? stat("Opening", `#${r.opening.rank} of ${r.opening.of}`) : ""}${stat("Kills", r.kills.length)}
+        ${stat(r.killedBy ? "Killed by" : "Attacks", esc(r.killedBy ?? String(r.attacks)))}</div>${trendHtml(r)}</div><div>${whatWinsHtml()}</div></div></section>
+      <div class="foot">${s ? `<button id="fxp-rep-say">Read aloud</button>` : ""}<button id="fxp-rep-dash">Full report on dashboard</button><button id="fxp-rep-close">Close</button></div>`;
     report.style.display = "block";
-    $("fxp-rep-close").onclick = () => report.style.display = "none";
-    $("fxp-rep-dash").onclick = () => { report.style.display = "none"; openDashboard(); };
+    const open = k => {
+        report.querySelectorAll(".tabs button").forEach(b => { b.classList.toggle("on", b.dataset.tab === k); b.setAttribute("aria-selected", b.dataset.tab === k); });
+        report.querySelectorAll("section").forEach(x => x.hidden = x.dataset.tab !== k);
+        if (k !== "story") playing?.stop();
+        else if (!playing) playing = renderStory(report.querySelector('section[data-tab="story"]'), s);
+    };
+    report.querySelectorAll(".tabs button").forEach(b => b.onclick = () => open(b.dataset.tab));
+    open(tabs[0][0]);
+    const say = $("fxp-rep-say");
+    let talking = false;
+    const quiet = () => { talking = false; say.textContent = "Read aloud"; };
+    if (say) say.onclick = () => {
+        if (talking) { hush(); return quiet(); }
+        talking = narrate([s.headline, ...s.lines.map(l => l.text)], quiet);
+        say.textContent = talking ? "Stop reading" : "No voice in this browser";
+    };
+    $("fxp-rep-close").onclick = closeReport;
+    $("fxp-rep-dash").onclick = () => { closeReport(); openDashboard(); };
 }
 
 export default { openDashboard, showWhatWins, showReport };

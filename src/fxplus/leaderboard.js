@@ -43,7 +43,7 @@ const css = `
 `;
 document.head.appendChild(Object.assign(document.createElement("style"), { textContent: css }));
 const box = Object.assign(document.createElement("div"), { id: "pc-lb" });
-box.innerHTML = `<div class="hd"><b>Leaderboard</b><div class="tabs"><button data-f="all" class="on">All</button><button data-f="humans">Humans</button></div></div><div class="rows"></div><div class="pin"></div>`;
+box.innerHTML = `<div class="hd"><b>Leaders</b><div class="tabs"><button data-f="all" class="on">All</button><button data-f="humans">Humans</button></div></div><div class="rows"></div><div class="pin"></div>`;
 let filter = "all";
 // click a row: flash that player's land on the map
 box.addEventListener("click", e => {
@@ -66,9 +66,14 @@ export function colorOf(p) {
     if (tc) return tc;
     const c = colorCache.get(p);
     if (c && performance.now() - c.t < 5000) return c.v;
-    let v = "#888";
+    let v = "#888", rgb = null;
+    try { rgb = window.__fxFill?.(p); } catch { }
     const d = C.pixels(), b = C.borders(p);
-    if (d && b && b.length) {
+    if (rgb && rgb.every(x => x >= 0)) {
+        // the player's own colour on the map, lifted when it is too dark to read on a dark panel
+        const top = Math.max(...rgb, 1), k = top < 150 ? 150 / top : 1;
+        v = `rgb(${rgb.map(x => Math.min(255, Math.round(Math.max(x, 24) * k))).join(",")})`;
+    } else if (d && b && b.length) {
         const f = b[0];   // border pixels carry the player's (darker) colour
         v = `rgb(${Math.min(255, d[f] + 40)},${Math.min(255, d[f + 1] + 40)},${Math.min(255, d[f + 2] + 40)})`;
     }
@@ -144,7 +149,8 @@ setInterval(() => {
         const first = rowsEl.firstElementChild;
         if (first) {
             // as many rows as fit above the emoji bar (the panel can be shown at twice the size)
-            const rh = first.getBoundingClientRect().height || 1, room = innerHeight - rowsEl.getBoundingClientRect().top - box.querySelector(".pin").getBoundingClientRect().height - 130;
+            const rh = first.getBoundingClientRect().height || 1, room = innerHeight - rowsEl.getBoundingClientRect().top - box.querySelector(".pin").getBoundingClientRect().height
+                - Math.max(130, (document.getElementById("pc-emojibar")?.getBoundingClientRect().height || 0) + 105 + (prefs.uiPie ? 3 * Math.max(42, 0.075 * innerHeight) : 0));   // emoji bar, exit button, circle charts
             const fit = Math.max(3, Math.min(N, Math.floor(room / rh)));
             const h = Math.ceil(first.offsetHeight * fit + 1) + "px"; if (rowsEl.style.maxHeight !== h) rowsEl.style.maxHeight = h;
         }

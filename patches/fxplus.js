@@ -112,6 +112,8 @@ export default (/** @type {ModUtils} */ modUtils) => {
             const ad = hdr[4], aE = hdr[8], ev = hdr[9], m4 = hdr[10], aC = hdr[7];
             modUtils.replaceOne(new RegExp("(" + hdr[6] + "\\[" + aC + "\\]=\\w+\\[" + ev + "\\]\\[2\\]\\+" + m4 + "\\*\\w+\\[" + ev + "\\]\\[2\\])\\}", "g"),
                 `$1;window.__fxTeamRGB&&window.__fxTeamRGB(${ev},${m4},${aC},[${ad}.${hdr[3]},${ad}.${hdr[5]},${ad}.${hdr[6]}])}`);
+            // every player's fill colour, for Crimson's lists and circle charts
+            modUtils.replace(/^/, `window.__fxFill=function(p){return [${ad}.${hdr[3]}[p],${ad}.${hdr[5]}[p],${ad}.${hdr[6]}[p]]};`);
             // the border colour arrays, in r, g, b order (the game's names change with every update: never hardcode them)
             const edge = modUtils.matchOne(/(\w+)\[\w+\]=Math\.max\(\w+-40,3&\w+\),(\w+)\[\w+\]=Math\.max\(\w+-40,3&\w+\),(\w+)\[\w+\]=Math\.max\(\w+-40,3&\w+\)/g);
             // the fade toward grey: off for team games
@@ -130,7 +132,7 @@ export default (/** @type {ModUtils} */ modUtils) => {
             const cnt = modUtils.matchOne(/(\w+)=(\w+)\.(\w+);0<=\1;\1--\)(\w+)\+=(\w+)\[\1\],0===\5\[\1\]&&/g);
             const [, land, bj, fj] = ado, [, , adx, lW] = adm, [, , aE, a1G] = cnt;
             modUtils.replaceOne(/this\.(\w+)=function\(\)\{(\w+)\.(\w+)&&\(\2\.(\w+)\?(\w+)\.drawImage\((\w+),(\w+)\.gap,\7\.gap\):\5\.drawImage\(\6,\7\.gap,(\w+)\+2\*\7\.gap\)\)\}/g,
-                `this.$1=function(){$2.$3&&(window.__fxPie&&!$2.$4&&window.__fxPie($5,{land:${land},n:${aE}.${a1G},color:function(t){return ${bj}.${adx}[${bj}.${lW}[t]]},cidx:function(t){return ${bj}.${lW}[t]},team:function(p){return ${bj}.${fj}[p]},x:$7.gap,bottom:${exit[1]}.${exit[2]}-$7.gap,size:$6.height,top:$8+2*$7.gap})||($2.$4?$5.drawImage($6,$7.gap,$7.gap):$5.drawImage($6,$7.gap,$8+2*$7.gap)))}`);
+                `this.$1=function(){$2.$3||$2.$4||window.__fxPieFfa&&window.__fxPieFfa($5,{x:$7.gap,bottom:${exit[1]}.${exit[2]}-$7.gap,top:$8+2*$7.gap});$2.$3&&(window.__fxPie&&!$2.$4&&window.__fxPie($5,{land:${land},n:${aE}.${a1G},color:function(t){return ${bj}.${adx}[${bj}.${lW}[t]]},cidx:function(t){return ${bj}.${lW}[t]},team:function(p){return ${bj}.${fj}[p]},x:$7.gap,bottom:${exit[1]}.${exit[2]}-$7.gap,size:$6.height,top:$8+2*$7.gap})||($2.$4?$5.drawImage($6,$7.gap,$7.gap):$5.drawImage($6,$7.gap,$8+2*$7.gap)))}`);
         });
 
         // Attack boxes: Crimson can place the column (window.__fxAtkPos(i, step, count) -> canvas y); the game's clicks use the same spot

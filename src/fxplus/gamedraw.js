@@ -83,78 +83,130 @@ window.__fxAtk = (ctx, a, x, y) => {
     catch (e) { console.error("[crimson attacks]", e); return false; }
 };
 
-// ---------- team charts: land, troops, growth ----------
-// Three circles in one column at the left: every team's share, your team edged in gold with its share inside.
-// Drawn twice a second into its own canvas, then copied every frame.
-let pieCv = null, pieAt = 0, pieKey = "", pieGame = null;
+// ---------- circle charts: land, troops, growth ----------
+// Three circles in one column at the left. Team games: every team's share, yours edged in gold. Other games: the top 4
+// players by land, you, and everyone else in grey. Your share is inside. Drawn twice a second into its own canvas (the
+// slices glide to their new size), then copied every frame.
+const REST = "#57484d";
+let pieCv = null, pieAt = 0, pieKey = "", pieGame = null, shown = new Map();
 
-// troops and growth per team. Growth = interest + land income per second at this moment (nothing at the 150% cap).
-function teamTotals(d) {
-    const troops = new Float64Array(d.n + 1), growth = new Float64Array(d.n + 1), bal = C.balances(), land = C.lands(), inc = window.__fxInc?.();
-    const tps = tracker.tps();
-    for (const p of C.alivePlayers()) {
-        const t = d.team(p), b = bal[p] || 0;
-        if (!(t >= 0 && t <= d.n)) continue;
-        troops[t] += b;
-        if (inc && b < inc.hard(p)) growth[t] += (b * inc.rate(p) / 1e5 + land[p] / 100) * tps;   // rate: 1/10000 every 10 ticks; land: every 100
-    }
-    return { troops, growth };
+// Growth = interest + land income per second at this moment (nothing at the 150% cap).
+function growthOf(p, bal, land, inc, tps) {
+    const b = bal[p] || 0;                                             // rate: 1/10000 every 10 ticks; land: every 100
+    return inc && b < inc.hard(p) ? (b * inc.rate(p) / 1e5 + land[p] / 100) * tps : 0;
 }
 
-function drawTeams(d, rows, H, mine) {
+/** slices: [{ id, color, land, troops, growth }]; mine = the id edged in gold (null = none) */
+function drawRings(slices, mine, H) {
     const cv = pieCv ||= document.createElement("canvas");
+    const rows = [["Land", "land"], ["Troops", "troops"], ["Growth", "growth"]];
     let x = cv.getContext("2d");
-    const fs = Math.max(9, Math.round(H * 0.17)), F = w => x.font = `${w} ${fs}px ${FONT}`;
+    const fs = Math.max(9, Math.round(H * 0.17)), F = (w, s = fs) => x.font = `${w} ${s}px ${FONT}`;
     F(500);
-    const W = Math.ceil(H * 1.02 + Math.max(...rows.map(r => x.measureText(r[0]).width)) + H * 0.12);
-    cv.width = W; cv.height = H * 3;
+    const W = Math.ceil(H * 1.02 + Math.max(...rows.map(r => x.measureText(r[0]).width)) + H * 0.14);
+    if (cv.width !== W || cv.height !== H * 3) { cv.width = W; cv.height = H * 3; } else x.clearRect(0, 0, W, H * 3);
     x = cv.getContext("2d");
-    card(x, 0.5, 0.5, W - 1, H * 3 - 1, H * 0.14);
+    card(x, 0.5, 0.5, W - 1, H * 3 - 1, H * 0.16);
     x.textBaseline = "middle";
-    rows.forEach(([title, vals], i) => {
-        const v = Array.from({ length: d.n + 1 }, (_, t) => Math.max(0, vals[t] || 0)), total = v.reduce((a, b) => a + b, 0);
-        const cx = H * 0.51, cy = (i + 0.5) * H, R = H * 0.43, r0 = R * 0.6;
+    const TAU = 2 * Math.PI, next = new Map();
+    let moving = false;
+    rows.forEach(([title, k], i) => {
+        const total = slices.reduce((s, e) => s + Math.max(0, e[k] || 0), 0);
+        const cx = H * 0.51, cy = (i + 0.5) * H, R = H * 0.42, r0 = R * 0.64;
         x.textAlign = "left"; F(500); x.fillStyle = "#c9b3b8"; x.fillText(title, H * 1.02, cy);
+        x.beginPath(); x.arc(cx, cy, R, 0, TAU); x.arc(cx, cy, r0, TAU, 0, true); x.fillStyle = "rgba(255,255,255,.07)"; x.fill();
         if (!total) return;
-        const slice = (t, a, b) => {
+        // glide: each slice moves part of the way to its new share
+        const sh = slices.map(e => {
+            const to = Math.max(0, e[k] || 0) / total, was = shown.get(k + e.id), v = was == null ? to : was + (to - was) * 0.35;
+            if (Math.abs(v - to) > 0.002) moving = true;
+            next.set(k + e.id, Math.abs(v - to) > 0.002 ? v : to);
+            return v;
+        }), sum = sh.reduce((a, b) => a + b, 0) || 1;
+        const ring = (a, b, color, gold) => {
             x.beginPath(); x.arc(cx, cy, R, a, b); x.arc(cx, cy, r0, b, a, true); x.closePath();
-            x.fillStyle = (d.cidx && teamCss(d.cidx(t))) || d.color(t); x.fill();
-            x.lineWidth = Math.max(1, H * 0.02); x.strokeStyle = t === mine ? GOLD : "rgba(18,6,11,.95)"; x.stroke();
+            x.fillStyle = color; x.fill();
+            x.lineWidth = Math.max(1, H * (gold ? 0.03 : 0.02)); x.strokeStyle = gold ? GOLD : "rgba(18,6,11,.95)"; x.stroke();
         };
         let a0 = -Math.PI / 2, own = null;
-        v.forEach((n, t) => {
-            if (!n) return;
-            const a1 = a0 + 2 * Math.PI * n / total;
-            if (t === mine) own = [t, a0, a1]; else slice(t, a0, a1);
+        slices.forEach((e, j) => {
+            if (!sh[j]) return;
+            const a1 = a0 + TAU * sh[j] / sum;
+            if (e.id === mine) own = [a0, a1, e.color, true]; else ring(a0, a1, e.color, false);
             a0 = a1;
         });
-        if (own) slice(...own);                                        // last, so its gold edge is whole
-        // inside: your team's share (the leading team's once you are out)
-        x.textAlign = "center"; F(700); x.fillStyle = own ? GOLD : INK;
-        x.fillText(Math.round(100 * (own ? v[mine] : Math.max(...v)) / total) + "%", cx, cy + fs * 0.05);
+        // soft light from above
+        const g = x.createLinearGradient(0, cy - R, 0, cy + R);
+        g.addColorStop(0, "rgba(255,255,255,.18)"); g.addColorStop(0.5, "rgba(255,255,255,0)"); g.addColorStop(1, "rgba(0,0,0,.2)");
+        x.beginPath(); x.arc(cx, cy, R, 0, TAU); x.arc(cx, cy, r0, TAU, 0, true); x.fillStyle = g; x.fill();
+        if (own) ring(...own);                                         // last, so its gold edge is whole
+        // inside: your share (the leader's once you are out)
+        const real = own ? slices.find(e => e.id === mine)[k] / total : Math.max(...slices.filter(e => e.id !== "rest").map(e => e[k] || 0)) / total;
+        const pc = 100 * real, txt = (pc > 0 && pc < 0.95 ? pc.toFixed(1) : Math.round(pc)) + "%";
+        x.textAlign = "center"; F(700, txt.length > 3 ? Math.round(fs * 0.9) : fs); x.fillStyle = own ? GOLD : INK;
+        x.fillText(txt, cx, cy + fs * 0.05);
     });
+    shown = next;
+    return moving;
 }
 
+// where the card goes: between the emoji bar and the exit button, above the attack bar when that reaches this far left
+function placeRings(ctx, d) {
+    const base = Math.max(60, d.size), gap = Math.round(base * 0.06), k = ctx.canvas.width / Math.max(1, innerWidth);
+    const rect = id => { const e = document.getElementById(id); return e?.offsetWidth ? e.getBoundingClientRect() : null; };
+    const ab = rect("pc-abar"), em = rect("pc-emojibar");
+    const top = em ? Math.max(d.top, Math.ceil(em.bottom * k) + gap) : d.top;
+    const fit = bottom => Math.max(40, Math.min(Math.round(base * 0.7), Math.floor((bottom - top) / 3)));
+    let bottom = d.bottom, H = fit(bottom);
+    const left = em ? Math.round(em.left * k) : d.x;                    // same left edge as the leaderboard and emoji bar
+    if (ab && left + H * 1.8 > ab.left * k) { bottom = Math.min(bottom, Math.floor(ab.top * k) - gap); H = fit(bottom); }
+    return { left, bottom, H };
+}
+
+function rings(ctx, d, mine, slices) {
+    const { left, bottom, H } = placeRings(ctx, d), now = performance.now(), game = tracker.current(), key = H + "," + mine;
+    if (game !== pieGame) { pieGame = game; pieAt = 0; shown = new Map(); }
+    if (now >= pieAt || key !== pieKey) {
+        pieKey = key;
+        pieAt = now + (drawRings(slices(), mine, H) ? 60 : 500);        // quick steps while the slices glide
+    }
+    ctx.drawImage(pieCv, left, bottom - pieCv.height);
+    return true;
+}
+
+// team games (the game's own team totals for land)
 window.__fxPie = (ctx, d) => {
     if (!prefs.enabled || !prefs.uiPie || !window.__fxHideLb) return false;
     try {
-        // between the emoji bar and the exit button; above the attack bar when that reaches this far left
-        const base = Math.max(60, d.size), gap = Math.round(base * 0.06), k = ctx.canvas.width / Math.max(1, innerWidth);
-        const rect = id => { const e = document.getElementById(id); return e?.offsetWidth ? e.getBoundingClientRect() : null; };
-        const ab = rect("pc-abar"), em = rect("pc-emojibar");
-        const top = em ? Math.max(d.top, Math.ceil(em.bottom * k) + gap) : d.top;
-        const fit = bottom => Math.max(40, Math.min(Math.round(base * 0.7), Math.floor((bottom - top) / 3)));
-        let bottom = d.bottom, H = fit(bottom);
-        const left = em ? Math.round(em.left * k) : d.x;                // same left edge as the leaderboard and emoji bar
-        if (ab && left + H * 1.8 > ab.left * k) { bottom = Math.min(bottom, Math.floor(ab.top * k) - gap); H = fit(bottom); }
-        const now = performance.now(), game = tracker.current(), me = C.me(), mine = C.alive(me) ? d.team(me) : -1, key = H + "," + mine;
-        if (game !== pieGame) { pieGame = game; pieAt = 0; }
-        if (now - pieAt > 500 || key !== pieKey) {
-            pieAt = now; pieKey = key;
-            const t = teamTotals(d);
-            drawTeams(d, [["Land", d.land], ["Troops", t.troops], ["Growth", t.growth]], H, mine);
-        }
-        ctx.drawImage(pieCv, left, bottom - pieCv.height);
-        return true;
+        const me = C.me();
+        return rings(ctx, d, C.alive(me) ? d.team(me) : null, () => {
+            const bal = C.balances(), land = C.lands(), inc = window.__fxInc?.(), tps = tracker.tps();
+            const out = Array.from({ length: d.n + 1 }, (_, t) => ({ id: t, color: (d.cidx && teamCss(d.cidx(t))) || d.color(t), land: d.land[t] || 0, troops: 0, growth: 0 }));
+            for (const p of C.alivePlayers()) {
+                const e = out[d.team(p)];
+                if (e) { e.troops += bal[p] || 0; e.growth += growthOf(p, bal, land, inc, tps); }
+            }
+            return out;
+        });
     } catch (e) { console.error("[crimson pie]", e); return false; }
+};
+
+// every other game: the top 4 by land + you + the rest
+window.__fxPieFfa = (ctx, d) => {
+    if (!prefs.enabled || !prefs.uiPie || !window.__fxHideLb || !C.inGame() || C.isSpawnPhase()) return;
+    try {
+        const me = C.me();
+        // the game's own chart size in team games: 13% of the average of width and height
+        rings(ctx, { ...d, size: Math.floor(0.95 * 0.13 * (ctx.canvas.width + ctx.canvas.height) / 2) }, C.alive(me) ? me : null, () => {
+            const bal = C.balances(), land = C.lands(), inc = window.__fxInc?.(), tps = tracker.tps();
+            const ids = C.alivePlayers().sort((a, b) => land[b] - land[a]), top = ids.filter(p => p !== me).slice(0, 4);
+            const show = new Set(C.alive(me) ? [...top, me] : top), rest = { id: "rest", color: REST, land: 0, troops: 0, growth: 0 }, out = [];
+            for (const p of ids) {                                     // biggest first
+                const e = show.has(p) ? { id: p, color: colorOf(p), land: 0, troops: 0, growth: 0 } : rest;
+                e.land += land[p]; e.troops += bal[p] || 0; e.growth += growthOf(p, bal, land, inc, tps);
+                if (e !== rest) out.push(e);
+            }
+            return [...out, rest];
+        });
+    } catch (e) { console.error("[crimson circles]", e); }
 };

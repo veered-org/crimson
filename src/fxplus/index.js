@@ -22,6 +22,7 @@ import tracker from "./tracker.js";
 import scouting from "./scouting.js";
 import overlay from "./overlay.js";
 import hud from "./hud.js";
+import "./theme.js";
 import { prefs, setPref } from "./prefs.js";
 
 window.__fx = window.__fx || {};

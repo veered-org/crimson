@@ -22,7 +22,7 @@ function render() {
         const what = k.type === "absolute" ? "Attack % to " + pct(k.value) : k.type === "add" ? (k.value >= 0 ? "Attack % +" : "Attack % −") + pct(Math.abs(k.value)).replace("%", "") + " pts" : "Attack % ×" + k.value;
         rows.push([k.key.toUpperCase(), what]);
     }
-    if (prefs.expandKey) rows.push([prefs.expandKey.toUpperCase(), "Expand; no empty land → attack best target, or boat to a weak bot"]);
+    if (prefs.expandKey) rows.push([prefs.expandKey.toUpperCase(), "Expand; no empty land → attack best target, or boat to a weak bot · in a fight with a player: adds troops, unless a weak bot or a much thinner player is next door"]);
     if (prefs.attackKey) rows.push([prefs.attackKey.toUpperCase(), "Attack the best target"]);
     rows.push(["Space", "Attack what is under your mouse (by boat if it is not next to you) · mouse on your own land or water: best target next to you"]);
     rows.push(["R", "Small (0.1%) boats to nearby empty islands, one every 1–6 s · R again stops"]);

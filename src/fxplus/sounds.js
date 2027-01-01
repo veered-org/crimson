@@ -111,6 +111,19 @@ window.__crimsonSay = say;
 /** say a line that must be heard: if a cue cuts it off, it is said again after the cue */
 window.__crimsonTell = text => { try { return !!(prefs.sounds && prefs.voice !== false && speak(text, true, null, true)); } catch { return false; } };
 window.__crimsonSayLead = sayLead;
+/** read a longer text aloud (the end-of-game story), sentence by sentence; done() when over. false = no voice */
+export function narrate(parts, done) {
+    if (!synth || voiceBad || !voice) return false;
+    synth.cancel();
+    parts.map(clean).filter(Boolean).forEach((text, i, all) => {
+        const u = new SpeechSynthesisUtterance(text);
+        u.voice = voice; u.lang = voice.lang; u.rate = 1.08; u.volume = Math.max(0, Math.min(100, prefs.soundVol ?? 60)) / 100;
+        if (i === all.length - 1) u.onend = u.onerror = done;
+        synth.speak(u);
+    });
+    return true;
+}
+export const hush = () => { try { synth?.cancel(); } catch { } };
 
 tracker.onUpdate(ev => {
     if (C.isReplay()) return;

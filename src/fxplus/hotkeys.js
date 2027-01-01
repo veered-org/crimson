@@ -1,6 +1,7 @@
 // Crimson hotkey (default E): expand into empty land; with no empty land next to you, attack the best target, or send a
 // boat when that is the better move (usually at a bot). A bot you are already attacking is skipped.
-// It never changes your attack %. B is left to the game (boat).
+// While you fight a player, E adds to that fight
+// unless a weak bot or a much thinner player is next door (tracker.mainFight). It never changes your attack %. B is left to the game (boat).
 import * as C from "./core.js";
 import tracker from "./tracker.js";
 import { prefs } from "./prefs.js";
@@ -62,9 +63,10 @@ function attackNow() {
     const G = tracker.current(), t = G?.bestTarget;
     if (t == null || !window.__fxAttack || !C.inGame() || C.isReplay() || !C.alive(C.me()) || !C.alive(t)) return false;
     if (C.isBot(t) && tracker.alreadyHitting(t)) return false;
+    const more = tracker.addingTo(t);
     window.__fxAttack(t);
     tracker.noteSent(t);
-    flash(`Attacking ${C.nameOf(t)}`, true);
+    flash(`${more ? "More troops at" : "Attacking"} ${C.nameOf(t)}`, true);
     return true;
 }
 // same tick timing as the expand key
